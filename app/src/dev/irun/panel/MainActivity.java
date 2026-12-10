@@ -24,6 +24,11 @@ public final class MainActivity extends Activity {
     private HomeReady homeReady;
 
     @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(LocaleHelper.wrap(base));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (Setup.needed(this)) {  // a device not set up yet: the guide first

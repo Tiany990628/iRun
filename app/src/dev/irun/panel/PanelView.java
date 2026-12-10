@@ -27,11 +27,10 @@ import java.nio.ByteBuffer;
  * over the rim of this screen is at the panel's edge (how iOS tells edge swipes such as
  * the one that goes Home). If iOS turns the panel off, a touch is the side button.
  *
- * While iOS is not there the panel shows the boot animation instead. It starts when iOS
- * has been missing for a moment (so not when the app comes back to a running system), plays
- * its story once and holds its last picture, and stays until iOS's Home Screen is up, so
- * iOS's own boot screen (the Apple logo) never shows; then the panel fades in over it. A touch
- * then cuts the story short.
+ * While iOS is not there the panel shows the boot picture instead. It starts when iOS
+ * has been missing for a moment (so not when the app comes back to a running system), fades
+ * in and holds still, and stays until iOS's Home Screen is up, so iOS's own boot screen (the
+ * Apple logo) never shows; then the panel fades in over it. A touch then cuts it short.
  *
  * When the Home Screen is up: iOS says it has finished starting (onReady), and the Apple logo
  * still stands, still, for a second or so. Then iOS takes it away, moving: the frames that
@@ -44,7 +43,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     private static final float DEFAULT_ASPECT = 1170f / 2532f;
     private static final int MAX_FINGERS = 5;
     private static final long SPLASH_AFTER_MS = 300, SPLASH_FADE_MS = 500;
-    /** How wide the robot is, of the panel. */
+    /** How wide the icon is, of the panel. */
     private static final float SPLASH_WIDTH = 0.22f;
     /** How long iOS may take to say it is ready, once there (the first boot of a Data volume takes minutes). */
     private static final long READY_AT_LATEST_MS = 120_000;
@@ -73,9 +72,9 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     private volatile String status = "", statusDetail = "";  // none for an ordinary boot
     private PanelLink link;
 
-    private final BootAnimation animation = new BootAnimation();
+    private final BootAnimation animation;
     private long downSince = SystemClock.uptimeMillis();  // guarded by lock; when iOS was last seen missing
-    private long splashStart;          // guarded by lock; when the animation began, 0 while it is not shown
+    private long splashStart;          // guarded by lock; when the boot picture began, 0 while it is not shown
     private long splashFade;           // guarded by lock; when it began to fade into the picture, or 0
     private boolean ticking;           // main thread: a frame callback is pending
     private final Choreographer.FrameCallback tick = nanos -> {
@@ -86,6 +85,8 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
 
     PanelView(Context context) {
         super(context);
+        animation = new BootAnimation(android.graphics.BitmapFactory.decodeResource(
+                getResources(), R.drawable.irun_boot));
         getHolder().addCallback(this);
         textPaint.setColor(Color.LTGRAY);
         textPaint.setTextAlign(Paint.Align.CENTER);
@@ -187,7 +188,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         DisplayLink.alpha(this, alpha);
     }
 
-    /** Keeps the picture moving while the animation tells its story or fades, or may soon start. */
+    /** Keeps the picture moving while the boot picture fades in or fades, or may soon start. */
     private void keepMoving() {
         boolean moving;
         synchronized (lock) {
@@ -202,7 +203,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         }
     }
 
-    /** How far into its story the animation is at `now`, in seconds: it holds still at the end. Holds lock. */
+    /** How far into its fade the boot picture is at `now`, in seconds: it holds still at the end. Holds lock. */
     private float splashTime(long now) {
         return Math.min(BootAnimation.INTRO, (now - splashStart) / 1000f);
     }
@@ -247,7 +248,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         return splashFade == 0 ? 0 : Math.min(1, (float) (now - splashFade) / SPLASH_FADE_MS);
     }
 
-    /** The animation `t` seconds in, over the panel; under it, once its story is told, the status. */
+    /** The boot picture `t` seconds in, over the panel; under it, once it has faded in, the status. */
     private void drawSplash(Canvas c, float t, float opacity) {
         int saved = opacity < 1 ? c.saveLayerAlpha(screen, (int) (255 * opacity)) : c.save();
         c.drawColor(Color.BLACK);
@@ -483,9 +484,9 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         if (link == null) return false;
         int action = e.getActionMasked();
         synchronized (lock) {
-            if (splashStart != 0) {  // the animation covers the panel: iOS gets no touch it cannot show
+            if (splashStart != 0) {  // the boot picture covers the panel: iOS gets no touch it cannot show
                 if (up(SystemClock.uptimeMillis()) && splashFade == 0 && action == MotionEvent.ACTION_DOWN) {
-                    splashFade = SystemClock.uptimeMillis();  // iOS is up: one cuts the story short
+                    splashFade = SystemClock.uptimeMillis();  // iOS is up: one cuts it short
                     post(this::keepMoving);
                 }
                 return true;

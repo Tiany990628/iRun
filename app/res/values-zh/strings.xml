@@ -121,6 +121,14 @@
     <string name="local_hint">请选择手机本地的原始 iPhone 14 IPSW。首次安装可能仍需联网获取少量 Apple 密钥数据。</string>
 
 
+    <!-- 语言（SetupActivity 的第一步，SettingsActivity）。 -->
+    <string name="language_title">语言</string>
+    <string name="language_body">选择 iRun 的安装向导和设置使用的语言。以后可以在“设置”里更改。</string>
+    <string name="language_system">跟随系统语言</string>
+    <string name="language_english">English</string>
+    <string name="language_chinese">繁體中文</string>
+    <string name="settings_language">语言</string>
+
     <!-- 设置（SettingsActivity），长按 App 图标进入。 -->
     <string name="settings_title">设置</string>
     <string name="settings_version">版本 %1$s</string>
@@ -144,7 +152,6 @@
     <string name="licenses_gpl">GNU 通用公共许可证</string>
     <string name="licenses_notices">各组件的许可声明</string>
     <string name="licenses_components">第三方组件</string>
-    <string name="licenses_robot">Android 机器人（Google）</string>
     <string name="licenses_missing">这个版本没有 %1$s。</string>
 
     <string name="update_title">iRun %1$s 已发布（当前 %2$s）</string>

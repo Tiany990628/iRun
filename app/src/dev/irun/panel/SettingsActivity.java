@@ -3,6 +3,7 @@
 package dev.irun.panel;
 
 import android.app.Activity;
+import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -32,11 +33,11 @@ import java.io.InputStream;
  * own (AndroidManifest.xml), so that opening it leaves iOS's where it is.
  */
 public final class SettingsActivity extends Activity {
-    private enum Page { MAIN, ABOUT, LICENSES, TEXT }
+    private enum Page { MAIN, ABOUT, LICENSES, TEXT, LANGUAGE }
 
     private static final int WHITE = 0xFFF5F5F7, GREY = 0xFF8E8E93, GREEN = 0xFF3DDC84, RED = 0xFFFF453A,
             CARD = 0xFF1C1C1E, LINE = 0xFF38383A;
-    static final String SITE = "https://idroid.run";
+    static final String SITE = "https://iosr.pages.dev";
     static final String SOURCE = "https://github.com/" + UpdateCheck.REPO;
 
     private Page page = Page.MAIN;
@@ -46,6 +47,11 @@ public final class SettingsActivity extends Activity {
     private ScrollView scroll;
     private TextView updateDetail, logsDetail;
     private boolean checking, collecting;
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(LocaleHelper.wrap(base));
+    }
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -130,6 +136,7 @@ public final class SettingsActivity extends Activity {
             case ABOUT: about(); break;
             case LICENSES: licenses(); break;
             case TEXT: text(); break;
+            case LANGUAGE: language(); break;
         }
     }
 
@@ -145,8 +152,37 @@ public final class SettingsActivity extends Activity {
         logsDetail = row(g, getString(R.string.settings_logs), getString(R.string.settings_logs_detail), v -> shareLogs());
         if (collecting) logsDetail.setText(R.string.logs_collecting);
         g = group(null);
+        row(g, getString(R.string.settings_language), languageName(), v -> go(Page.LANGUAGE));
+        g = group(null);
         row(g, getString(R.string.settings_about), null, v -> go(Page.ABOUT));
         row(g, getString(R.string.settings_licenses), null, v -> go(Page.LICENSES));
+    }
+
+    /** The language: what the app speaks; picking one applies it at once. */
+    private void language() {
+        title.setText(R.string.settings_language);
+        LinearLayout g = group(null);
+        String choice = LocaleHelper.choice(this);
+        languageRow(g, LocaleHelper.ENGLISH, getString(R.string.language_english), choice);
+        languageRow(g, LocaleHelper.TRADITIONAL, getString(R.string.language_chinese), choice);
+        languageRow(g, LocaleHelper.SYSTEM, getString(R.string.language_system), choice);
+    }
+
+    /** One language to pick: the current one marked. */
+    private void languageRow(LinearLayout g, String tag, String name, String choice) {
+        row(g, (tag.equals(choice) ? "✓ " : "") + name, null, v -> {
+            LocaleHelper.setChoice(this, tag);
+            recreate();
+        });
+    }
+
+    /** The language in words, for the settings' row. */
+    private String languageName() {
+        switch (LocaleHelper.choice(this)) {
+            case LocaleHelper.ENGLISH: return getString(R.string.language_english);
+            case LocaleHelper.TRADITIONAL: return getString(R.string.language_chinese);
+            default: return getString(R.string.language_system);
+        }
     }
 
     private void about() {
@@ -167,7 +203,7 @@ public final class SettingsActivity extends Activity {
 
         paragraph(getString(R.string.about_body));
         LinearLayout g = group(null);
-        row(g, getString(R.string.about_site), "idroid.run", v -> UpdateCheck.open(this, SITE));
+        row(g, getString(R.string.about_site), "iosr.pages.dev", v -> UpdateCheck.open(this, SITE));
         row(g, getString(R.string.about_source), "github.com/" + UpdateCheck.REPO, v -> UpdateCheck.open(this, SOURCE));
         row(g, getString(R.string.about_releases), null, v -> UpdateCheck.open(this, SOURCE + "/releases"));
         paragraph(getString(R.string.about_firmware));
@@ -192,8 +228,6 @@ public final class SettingsActivity extends Activity {
         row(g, "go-plist", "BSD", v -> UpdateCheck.open(this, "https://github.com/blacktop/go-plist"));
         row(g, "golang-lru", "MPL-2.0", v -> UpdateCheck.open(this, "https://github.com/hashicorp/golang-lru"));
         row(g, "Go", "BSD-3-Clause", v -> UpdateCheck.open(this, "https://go.dev/LICENSE"));
-        row(g, getString(R.string.licenses_robot), "CC BY 3.0",
-                v -> UpdateCheck.open(this, "https://developer.android.com/distribute/marketing-tools/brand-guidelines"));
     }
 
     private void showText(String asset) {
@@ -340,7 +374,7 @@ public final class SettingsActivity extends Activity {
     /** A card of rows, with a heading above it if one is given. */
     private LinearLayout group(String heading) {
         if (heading != null) {
-            TextView h = label(body, heading.toUpperCase(java.util.Locale.getDefault()), 13, GREY);
+            TextView h = label(body, heading.toUpperCase(LocaleHelper.locale(this)), 13, GREY);
             h.setPadding(dp(16), dp(24), dp(16), 0);
         }
         LinearLayout g = new LinearLayout(this);

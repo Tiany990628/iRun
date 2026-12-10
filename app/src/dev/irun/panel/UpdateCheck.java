@@ -89,7 +89,7 @@ final class UpdateCheck {
     /** Asks GitHub on a thread of its own; the answer comes on the main thread. */
     static void check(Context c, Result result) {
         final String current = currentVersion(c);
-        final boolean chinese = Locale.getDefault().getLanguage().equals("zh");
+        final boolean chinese = LocaleHelper.locale(c).getLanguage().equals("zh");
         Handler main = new Handler(Looper.getMainLooper());
         new Thread(() -> {
             Release newer = null;

@@ -9,7 +9,7 @@ There is no CPU emulation and no hypervisor: a small program, `ikernel`, stands 
 the XNU kernel.
 
 **Work in progress.** iRun contains no Apple software: the app downloads the firmware
-from Apple's servers onto the device. Website: [idroid.run](https://idroid.run/).
+from Apple's servers onto the device. Website: [iosr.pages.dev](https://iosr.pages.dev/).
 
 ## How it works
 
@@ -144,12 +144,9 @@ What iOS plays on its speaker, the app plays (`AudioLink.java`, an `AudioTrack`)
 it is on screen. iOS sets its own volume with the volume keys; Android's media volume
 applies on top of it.
 
-While iOS has no picture to show, the panel shows the project's own: an Android robot
-with an apple on its belly, iOS inside Android. `BootAnimation.java` animates it (the
-robot tips its head open like a lid, the apple hops in), but the animation is switched
-off for now (`PanelView.ANIMATE`), because redrawing the screen sixty times a second
-takes the processors iOS is booting on. The launcher icon is the same picture;
-`tools/gen_logo.py` writes its vectors and `assets/irun-logo.svg`.
+While iOS has no picture to show, the panel shows the project's own: iRun's brand
+icon (the orbit), fading in on black (`BootAnimation.java`). The launcher icon is the
+same picture (`app/res/mipmap-*/ic_launcher*.png`).
 
 An `.ipa` shared to the app or opened with it from Android ("Install in iOS") is
 installed in iOS and shows on the last Home Screen page. `Installer.java` unpacks the
@@ -292,7 +289,7 @@ to a cache prepared before (`work/cache/24B156`, or a device's
 | `kernel/gen/` | trap and MIG routine names, generated from XNU's tables (`tools/gen_*_names.py`) |
 | `fw/` | `isa_census.py` (which instructions the firmware's cache uses) |
 | `tools/fwprep/` | the firmware's preparation (Go), on the device and on a computer alike: the images out of the AEA archives, the shared cache (`cache.go`), the IOKit registry from the device tree (`registry.go`), the Data volume (`data.go`); `scripts/build-fwprep.sh` builds it for Android and for this machine |
-| `tools/` | also `panel.py` (panel and audio link client), `gen_logo.py` |
+| `tools/` | also `panel.py` (panel and audio link client) |
 | `guest/audio/` | the speaker's driver, loaded by iOS's audio server (built with the iOS SDK, arm64e) |
 | `guest/installer/` | the IPA installer's daemon inside iOS (`scripts/build-installer.sh`) |
 | `gpu/` | hardware rendering: the GPU's host process, patches to reims-vgpu and metal2vulkan, the Metal bundle's build, tests ([gpu/README.md](gpu/README.md)) |

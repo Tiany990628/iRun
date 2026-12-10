@@ -123,6 +123,14 @@
     <string name="local_hint">Select the original iPhone 14 IPSW from local storage. Small Apple key requests may still be needed.</string>
 
 
+    <!-- The language (SetupActivity's first step, SettingsActivity). -->
+    <string name="language_title">Language</string>
+    <string name="language_body">Choose the language iRun's setup and settings use. You can change it later in Settings.</string>
+    <string name="language_system">Follow system language</string>
+    <string name="language_english">English</string>
+    <string name="language_chinese">繁體中文</string>
+    <string name="settings_language">Language</string>
+
     <!-- The settings (SettingsActivity), from a long press on the app's icon. -->
     <string name="settings_title">Settings</string>
     <string name="settings_version">Version %1$s</string>
@@ -146,7 +154,6 @@
     <string name="licenses_gpl">GNU General Public License</string>
     <string name="licenses_notices">Notices of the parts</string>
     <string name="licenses_components">Parts from others</string>
-    <string name="licenses_robot">The Android robot (Google)</string>
     <string name="licenses_missing">This build has no %1$s.</string>
 
     <!-- New versions (UpdateCheck). -->

@@ -6,6 +6,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
@@ -37,7 +38,7 @@ import java.util.Locale;
  * like. MainActivity opens it while Setup.needed says so.
  */
 public final class SetupActivity extends Activity {
-    private enum Step { WELCOME, DEVICE, GPU, BACKGROUND, FIRMWARE, FIRST_BOOT }
+    private enum Step { LANGUAGE, WELCOME, DEVICE, GPU, BACKGROUND, FIRMWARE, FIRST_BOOT }
 
     private static final int WHITE = 0xFFF5F5F7, GREY = 0xFF8E8E93, GREEN = 0xFF3DDC84, AMBER = 0xFFFFB340,
             RED = 0xFFFF453A, CARD = 0xFF1C1C1E;
@@ -57,6 +58,11 @@ public final class SetupActivity extends Activity {
     private ProgressBar progress;
     private TextView progressText, progressDetail;
     private String firmwareShape;
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(LocaleHelper.wrap(base));
+    }
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -151,6 +157,7 @@ public final class SetupActivity extends Activity {
         next.setEnabled(true);
         next.setOnClickListener(v -> go(Step.values()[step.ordinal() + 1]));
         switch (step) {
+            case LANGUAGE: language(); break;
             case WELCOME: welcome(); break;
             case DEVICE: device(); break;
             case GPU: gpu(); break;
@@ -162,6 +169,28 @@ public final class SetupActivity extends Activity {
     }
 
     // ---- the steps ----
+
+    /** The language, first: what the rest of the guide (and the settings) speak. */
+    private void language() {
+        title.setText(R.string.language_title);
+        text(body, getString(R.string.language_body), 16, WHITE);
+        String choice = LocaleHelper.choice(this);
+        languageOption(LocaleHelper.ENGLISH, getString(R.string.language_english), choice);
+        languageOption(LocaleHelper.TRADITIONAL, getString(R.string.language_chinese), choice);
+        languageOption(LocaleHelper.SYSTEM, getString(R.string.language_system), choice);
+    }
+
+    /** One language to pick: the current one marked; picking it applies it at once. */
+    private void languageOption(String tag, String name, String choice) {
+        Button b = button(body, (tag.equals(choice) ? "✓ " : "") + name, v -> {
+            LocaleHelper.setChoice(this, tag);
+            recreate();
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(8);
+        b.setLayoutParams(lp);
+    }
 
     private void welcome() {
         title.setText(R.string.welcome_title);
