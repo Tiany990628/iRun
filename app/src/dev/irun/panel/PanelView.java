@@ -53,12 +53,26 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
      * of Android's Home gesture or its notification shade. The strips run the full width
      * of this view and out to its edges, because a finger starts at the rim of the glass
      * (and a touch beside the panel still enters it at its edge), while the letterbox
-     * beside the panel is only a few pixels. The strips stay thin even if the panel is
-     * small in a large window.
+     * beside the panel is only a few pixels.
+     *
+     * The strips are as tall as the system honors: 200 dp (the limit Android puts on the
+     * vertical extent of exclusions; it does not apply while the navigation bar is
+     * stickily hidden, which is this window's state, but 200 dp is already far more than
+     * any home-gesture start point, and staying at the cap keeps the rects valid even if
+     * the sticky state ever lapses). A swipe up can start well above the 34 pt indicator,
+     * and the 34 pt strip let such a start through to Android, which showed its bars.
+     * The strips also cover the panel's own status-bar and home zones where those reach
+     * past 200 dp (a panel letterboxed far from an edge).
+     *
+     * The strips stop the Home exit, not the bars appearing: a bottom-edge swipe still
+     * asks the system for its bars transiently (the home gesture cannot be opted out
+     * of), so MainActivity hides the bars again the moment they show. The way out of
+     * iOS to Android is the back gesture from the right edge, where iOS has none.
      */
     private static final float STATUS_BAR_FRACTION = 44f / 844f;
     private static final float HOME_INDICATOR_FRACTION = 34f / 844f;
-    private static final float MAX_STRIP_FRACTION = 0.15f;
+    /** The tallest an exclusion strip may be, in dp: the system's vertical cap. */
+    private static final int GESTURE_STRIP_DP = 200;
     /** How long iOS may take to say it is ready, once there (the first boot of a Data volume takes minutes). */
     private static final long READY_AT_LATEST_MS = 120_000;
     /**
@@ -179,14 +193,19 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return;
         int w = getWidth(), h = getHeight();
         if (w <= 0 || h <= 0) return;
-        float top, bottom;
+        int cap = Math.round(GESTURE_STRIP_DP * getResources().getDisplayMetrics().density);
+        float statusBottom = 0, homeTop = h;  // the panel's own zones, once it has a size
         synchronized (lock) {
-            top = screen.top + STATUS_BAR_FRACTION * screen.height();
-            bottom = screen.bottom - HOME_INDICATOR_FRACTION * screen.height();
+            if (screen.width() > 0 && screen.height() > 0) {
+                statusBottom = screen.top + STATUS_BAR_FRACTION * screen.height();
+                homeTop = screen.bottom - HOME_INDICATOR_FRACTION * screen.height();
+            }
         }
-        int maxStrip = Math.round(MAX_STRIP_FRACTION * h);
-        int topStrip = Math.min(Math.max(0, Math.round(top)), Math.min(h, maxStrip));
-        int bottomStrip = Math.max(Math.min(h, Math.round(bottom)), Math.max(0, h - maxStrip));
+        int topStrip = Math.min(h, Math.max(cap, Math.round(statusBottom)));
+        int bottomStrip = Math.max(0, Math.min(h - cap, Math.round(homeTop)));
+        if (bottomStrip < topStrip) {  // a short view: the strips meet halfway, never cross
+            topStrip = bottomStrip = h / 2;
+        }
         java.util.List<Rect> rects = new java.util.ArrayList<>(2);
         rects.add(new Rect(0, 0, w, topStrip));
         rects.add(new Rect(0, bottomStrip, w, h));

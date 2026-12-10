@@ -44,6 +44,7 @@ public final class MainActivity extends Activity {
         attrs.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         getWindow().setAttributes(attrs);
         if (android.os.Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
+        if (android.os.Build.VERSION.SDK_INT >= 30) watchSystemBars();
 
         panel = new PanelView(this);
         link = new PanelLink(panel);
@@ -62,17 +63,45 @@ public final class MainActivity extends Activity {
         Installer.handle(this, intent);
     }
 
-    /** A back with no gesture to follow: nothing on iOS; with no iOS on the panel, out of the app. */
+    /** A back with no gesture to follow — from the right edge, where iOS has none, or the
+     * back key: out of the app, to Android. This is the way out while iOS is up: the top
+     * and bottom edges are iOS's, and the left edge is iOS's back swipe, so nothing else
+     * reaches Android from here. */
     private void backWithoutGesture() {
-        if (!panel.showsIos()) moveTaskToBack(true);
+        moveTaskToBack(true);
+    }
+
+    /**
+     * The system bars, once hidden, come back for a moment when the user swipes from an
+     * edge — and the exclusion rects cannot stop that: the home gesture cannot be opted
+     * out of, so a swipe up from the bottom still asks for the bars transiently. Hide
+     * them again the moment they show, so they flash at most instead of standing for
+     * seconds. The insets are passed on unchanged: the panel lays out full-screen
+     * regardless of them.
+     */
+    @android.annotation.TargetApi(30)
+    private void watchSystemBars() {
+        getWindow().getDecorView().setOnApplyWindowInsetsListener((v, insets) -> {
+            if (insets.isVisible(WindowInsets.Type.systemBars())) hideSystemBars();
+            return insets;
+        });
+    }
+
+    /** Hides the system bars, which come back for a moment on an edge swipe. */
+    private void hideSystemBars() {
+        WindowInsetsController c = getWindow().getInsetsController();
+        if (c != null) {
+            c.hide(WindowInsets.Type.systemBars());
+            c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        }
     }
 
     /**
      * Android's back gesture from the left edge is iOS's, as it happens: the system tells how
      * the finger moves from the moment it takes the gesture, and the panel's finger moves with
      * it (PanelView.backStart). One from the right edge (iOS has none there) and a back with
-     * no gesture (the button, which gets onBackInvoked alone) are backWithoutGesture: nothing,
-     * or with no iOS on the panel, out of the app.
+     * no gesture (the button, which gets onBackInvoked alone) are backWithoutGesture: out of
+     * the app, to Android.
      */
     @android.annotation.TargetApi(34)
     private void followBackGestures() {
@@ -137,11 +166,7 @@ public final class MainActivity extends Activity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (!hasFocus) return;
-        WindowInsetsController c = getWindow().getInsetsController();
-        if (c != null) {
-            c.hide(WindowInsets.Type.systemBars());
-            c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-        }
+        hideSystemBars();
     }
 
     @Override
