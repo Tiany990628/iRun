@@ -125,7 +125,7 @@
 
     <!-- The language (SetupActivity's first step, SettingsActivity). -->
     <string name="language_title">Language</string>
-    <string name="language_body">Choose the language iRun's setup and settings use. You can change it later in Settings.</string>
+    <string name="language_body">Choose the language iRun\'s setup and settings use. You can change it later in Settings.</string>
     <string name="language_system">Follow system language</string>
     <string name="language_english">English</string>
     <string name="language_chinese">繁體中文</string>
