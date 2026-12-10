@@ -8,6 +8,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.SystemClock;
 import android.view.Choreographer;
@@ -45,6 +46,19 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     private static final long SPLASH_AFTER_MS = 300, SPLASH_FADE_MS = 500;
     /** How wide the icon is, of the panel. */
     private static final float SPLASH_WIDTH = 0.22f;
+    /**
+     * iPhone14,7: the status bar is 44 pt of its 844 pt height, and the home-indicator
+     * zone — where a swipe up goes Home — is the bottom 34 pt. Those are the strips this
+     * view keeps for iOS: a swipe starting in one reaches the panel as a touch, instead
+     * of Android's Home gesture or its notification shade. The strips run the full width
+     * of this view and out to its edges, because a finger starts at the rim of the glass
+     * (and a touch beside the panel still enters it at its edge), while the letterbox
+     * beside the panel is only a few pixels. The strips stay thin even if the panel is
+     * small in a large window.
+     */
+    private static final float STATUS_BAR_FRACTION = 44f / 844f;
+    private static final float HOME_INDICATOR_FRACTION = 34f / 844f;
+    private static final float MAX_STRIP_FRACTION = 0.15f;
     /** How long iOS may take to say it is ready, once there (the first boot of a Data volume takes minutes). */
     private static final long READY_AT_LATEST_MS = 120_000;
     /**
@@ -146,6 +160,43 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
             screen.set(left, top, left + w, top + h);
         }
         placeLayer();
+        updateGestureExclusion();
+    }
+
+    /**
+     * The strips at the rim that are iOS's, not Android's: a swipe starting in one is
+     * delivered to this view as a touch (and so to iOS), instead of Android taking it as
+     * its Home gesture or its notification shade. Set again whenever the panel moves,
+     * because the rects are in this view's coordinates. No-op before Android 10, which
+     * has no exclusion rects. Runs on the main thread: layoutScreen can run on the
+     * link's reader thread (onFrame).
+     */
+    private void updateGestureExclusion() {
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+            post(this::updateGestureExclusion);
+            return;
+        }
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return;
+        int w = getWidth(), h = getHeight();
+        if (w <= 0 || h <= 0) return;
+        float top, bottom;
+        synchronized (lock) {
+            top = screen.top + STATUS_BAR_FRACTION * screen.height();
+            bottom = screen.bottom - HOME_INDICATOR_FRACTION * screen.height();
+        }
+        int maxStrip = Math.round(MAX_STRIP_FRACTION * h);
+        int topStrip = Math.min(Math.max(0, Math.round(top)), Math.min(h, maxStrip));
+        int bottomStrip = Math.max(Math.min(h, Math.round(bottom)), Math.max(0, h - maxStrip));
+        java.util.List<Rect> rects = new java.util.ArrayList<>(2);
+        rects.add(new Rect(0, 0, w, topStrip));
+        rects.add(new Rect(0, bottomStrip, w, h));
+        setSystemGestureExclusionRects(rects);
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        updateGestureExclusion();
     }
 
     /** Where the GPU's own pictures go, when the host sends those (DisplayLink), and how much they show. */
