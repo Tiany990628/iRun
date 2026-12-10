@@ -41,7 +41,7 @@ final class UpdateCheck {
     private static Release pending;
     private static java.lang.ref.WeakReference<Activity> showOn = new java.lang.ref.WeakReference<>(null);
 
-    /** A release: its version ("0.3.1", no "v"), notes for this language, and where to get it. */
+    /** A release: its version ("0.3.2", no "v"), notes for this language, and where to get it. */
     static final class Release {
         final String version, name, notes, download, page;
 
