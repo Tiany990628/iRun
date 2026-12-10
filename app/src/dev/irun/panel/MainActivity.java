@@ -63,10 +63,10 @@ public final class MainActivity extends Activity {
         Installer.handle(this, intent);
     }
 
-    /** A back with no gesture to follow — from the right edge, where iOS has none, or the
-     * back key: out of the app, to Android. This is the way out while iOS is up: the top
-     * and bottom edges are iOS's, and the left edge is iOS's back swipe, so nothing else
-     * reaches Android from here. */
+    /** A back with no gesture to follow — the back key: out of the app, to Android. This
+     * is the way out while iOS is up: the top and bottom edges are iOS's, and the left
+     * edge is iOS's back swipe, so nothing else reaches Android from here. A back
+     * gesture from the right edge (iOS has none there) does nothing. */
     private void backWithoutGesture() {
         moveTaskToBack(true);
     }
@@ -99,20 +99,22 @@ public final class MainActivity extends Activity {
     /**
      * Android's back gesture from the left edge is iOS's, as it happens: the system tells how
      * the finger moves from the moment it takes the gesture, and the panel's finger moves with
-     * it (PanelView.backStart). One from the right edge (iOS has none there) and a back with
-     * no gesture (the button, which gets onBackInvoked alone) are backWithoutGesture: out of
-     * the app, to Android.
+     * it (PanelView.backStart). One from the right edge (iOS has none there) does nothing.
+     * A back with no gesture (the button, which gets onBackInvoked alone) is
+     * backWithoutGesture: out of the app, to Android.
      */
     @android.annotation.TargetApi(34)
     private void followBackGestures() {
         getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT,
                 new OnBackAnimationCallback() {
                     private boolean following;  // a gesture under way, which iOS takes
+                    private boolean rightEdge;  // a gesture from the right edge is under way
 
                     @Override
                     public void onBackStarted(BackEvent e) {
-                        // iOS has no back from the right edge: that one ends in backWithoutGesture.
-                        following = e.getSwipeEdge() != BackEvent.EDGE_RIGHT && panel.backStart(e.getTouchX(), e.getTouchY());
+                        // iOS has no back from the right edge: that gesture does nothing.
+                        rightEdge = e.getSwipeEdge() == BackEvent.EDGE_RIGHT;
+                        following = !rightEdge && panel.backStart(e.getTouchX(), e.getTouchY());
                     }
 
                     @Override
@@ -124,14 +126,19 @@ public final class MainActivity extends Activity {
                     public void onBackCancelled() {
                         if (following) panel.backEnd(false);
                         following = false;
+                        rightEdge = false;
                     }
 
                     @Override
                     public void onBackInvoked() {
                         boolean wasFollowing = following;
+                        boolean wasRightEdge = rightEdge;
                         following = false;
+                        rightEdge = false;
                         if (wasFollowing) panel.backEnd(true);
-                        else backWithoutGesture();
+                        else if (!wasRightEdge) backWithoutGesture();  // the button: no gesture at all
+                        // a right-edge gesture: nothing — iOS has none there, and the way
+                        // out is the back key.
                     }
                 });
     }

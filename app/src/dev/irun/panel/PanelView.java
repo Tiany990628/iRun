@@ -67,7 +67,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
      * The strips stop the Home exit, not the bars appearing: a bottom-edge swipe still
      * asks the system for its bars transiently (the home gesture cannot be opted out
      * of), so MainActivity hides the bars again the moment they show. The way out of
-     * iOS to Android is the back gesture from the right edge, where iOS has none.
+     * iOS to Android is the back key.
      */
     private static final float STATUS_BAR_FRACTION = 44f / 844f;
     private static final float HOME_INDICATOR_FRACTION = 34f / 844f;
@@ -475,7 +475,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     private float backX, backY;        // where it is on the panel, 0..1
 
     /**
-     * A back gesture begins from the left or the right edge, the finger at (touchX, touchY)
+     * A back gesture begins from the left edge, the finger at (touchX, touchY)
      * on this view. False if there is no iOS on the panel to take it.
      */
     boolean backStart(float touchX, float touchY) {
