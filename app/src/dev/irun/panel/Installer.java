@@ -20,17 +20,19 @@ import android.widget.Toast;
 import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileDescriptor;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.Enumeration;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
+import java.util.zip.ZipFile;
 
 /**
  * Puts IPA files into iOS (InstallActivity hands them to MainActivity, which calls this).
@@ -101,27 +103,58 @@ final class Installer {
 
     /** Payload/ of the IPA into `to`. 0: done; -1: not a ZIP archive; 1: no Payload/ in it. */
     private static int unpack(Context c, Uri uri, File to) throws IOException {
-        try (InputStream raw = c.getContentResolver().openInputStream(uri)) {
-            if (raw == null) throw new IOException("no stream");
-            ZipInputStream zip = new ZipInputStream(new BufferedInputStream(raw, 1 << 16));
-            boolean any = false, payload = false;
-            byte[] buf = new byte[1 << 16];
-            for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
-                any = true;
-                if (!e.getName().startsWith("Payload/")) continue;  // iTunesMetadata, SwiftSupport, Symbols
-                payload = true;
-                File f = new File(to, e.getName());
-                if (!f.getCanonicalPath().startsWith(to.getCanonicalPath() + File.separator)) continue;
-                if (e.isDirectory()) {
-                    f.mkdirs();
-                    continue;
-                }
-                f.getParentFile().mkdirs();
-                try (OutputStream out = new FileOutputStream(f)) {
-                    for (int n; (n = zip.read(buf)) > 0; ) out.write(buf, 0, n);
+        // ZipFile reads the central directory. The old ZipInputStream read local
+        // headers and threw "invalid entry size" at entry end when a header
+        // declared a bogus uncompressed size, even though the data was intact
+        // (seen in the wild: expected 3012524317 but got 22873109 bytes).
+        // ZipFile needs a seekable file, so stage the stream in the cache dir.
+        File tmp = File.createTempFile("ipa_", ".zip", c.getCacheDir());
+        try {
+            try (InputStream raw = c.getContentResolver().openInputStream(uri)) {
+                if (raw == null) throw new IOException("no stream");
+                try (OutputStream out = new FileOutputStream(tmp)) {
+                    byte[] buf = new byte[1 << 16];
+                    for (int n; (n = raw.read(buf)) > 0; ) out.write(buf, 0, n);
                 }
             }
-            return !any ? -1 : payload ? 0 : 1;
+            if (!isZip(tmp)) return -1;
+            try (ZipFile zip = new ZipFile(tmp)) {
+                if (zip.size() == 0) return -1;
+                boolean payload = false;
+                byte[] buf = new byte[1 << 16];
+                for (Enumeration<? extends ZipEntry> it = zip.entries(); it.hasMoreElements(); ) {
+                    ZipEntry e = it.nextElement();
+                    if (!e.getName().startsWith("Payload/")) continue;  // iTunesMetadata, SwiftSupport, Symbols
+                    payload = true;
+                    File f = new File(to, e.getName());
+                    if (!f.getCanonicalPath().startsWith(to.getCanonicalPath() + File.separator)) continue;
+                    if (e.isDirectory()) {
+                        f.mkdirs();
+                        continue;
+                    }
+                    f.getParentFile().mkdirs();
+                    try (InputStream in = new BufferedInputStream(zip.getInputStream(e), 1 << 16);
+                         OutputStream out = new FileOutputStream(f)) {
+                        for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                    }
+                }
+                return payload ? 0 : 1;
+            }
+        } finally {
+            tmp.delete();
+        }
+    }
+
+    /** True when the file starts with a ZIP signature (local header, empty archive, spanned). */
+    private static boolean isZip(File f) {
+        try (InputStream in = new FileInputStream(f)) {
+            byte[] magic = new byte[4];
+            if (in.read(magic) != 4) return false;
+            int sig = (magic[0] & 0xFF) | (magic[1] & 0xFF) << 8
+                    | (magic[2] & 0xFF) << 16 | (magic[3] & 0xFF) << 24;
+            return sig == 0x04034B50 || sig == 0x06054B50 || sig == 0x08074B50;
+        } catch (IOException e) {
+            return false;
         }
     }
 
