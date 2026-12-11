@@ -200,13 +200,13 @@ final class Installer {
         }
         if (pfd == null) return null;
         try {
-            int fd = pfd.getFd();
+            FileDescriptor fd = pfd.getFileDescriptor();
             if (Os.lseek(fd, 0, OsConstants.SEEK_END) < 0) {
                 pfd.close();
                 return null;
             }
             Os.lseek(fd, 0, OsConstants.SEEK_SET);
-            return new DirectFile(new File("/proc/self/fd/" + fd), pfd);
+            return new DirectFile(new File("/proc/self/fd/" + pfd.getFd()), pfd);
         } catch (IOException | ErrnoException | RuntimeException e) {
             Log.i(TAG, "no direct file for " + uri + " (" + e.getMessage() + "), staging");
             try {
