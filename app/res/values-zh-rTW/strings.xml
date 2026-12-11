@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="status_first_boot">正在首次啟動 iOS</string>
+    <string name="status_first_boot_detail">大約需要一分鐘，以後啟動會更快。</string>
+    <string name="status_failed">iOS 沒有啟動</string>
+    <string name="status_failed_detail">日誌在 files/irun-kernel.log</string>
+
+    <string name="setup_step">第 %1$d 步，共 %2$d 步</string>
+    <string name="next">下一步</string>
+    <string name="back">上一步</string>
+    <string name="retry">重新檢測</string>
+
+    <string name="welcome_title">歡迎使用 iRun</string>
+    <string name="welcome_body">iRun 在這個 App 裡運行 iPhone 的系統 iOS。\n\n第一次啟動前，App 會檢查這臺裝置，然後從 Apple 的伺服器下載 iOS 韌體（約 %1$s）並做準備。韌體是 Apple 的軟體，下載即表示你同意按 Apple 的許可協議使用它。\n\n這些只需要做一次，比較花時間。下載期間可以離開 App。</string>
+    <string name="welcome_start">開始</string>
+
+    <string name="device_title">裝置檢查</string>
+    <string name="device_body">iOS 直接在這臺裝置的處理器上運行，需要：</string>
+    <string name="device_cpu">處理器</string>
+    <string name="device_cpu_ok">64 位 ARM，支援 iOS 用到的指令</string>
+    <string name="device_cpu_emulated">缺少 %1$s，由軟體代為執行，iOS 啟動可能會慢一些。</string>
+    <string name="device_cpu_bad">缺少：%1$s。iOS 無法在這個處理器上運行。</string>
+    <string name="device_cpu_not64">不是 64 位 ARM 處理器，iOS 無法運行。</string>
+    <string name="device_kernel">Linux 內核</string>
+    <string name="device_kernel_ok">%1$s</string>
+    <string name="device_kernel_bad">%1$s：需要 %2$s 或更新。系統更新也許能帶來新內核。</string>
+    <string name="device_memory">記憶體</string>
+    <string name="device_memory_ok">%1$s</string>
+    <string name="device_memory_low">%1$s：建議 8 GB。iOS 可能較慢，或被 Android 結束。</string>
+    <string name="device_storage">可用儲存</string>
+    <string name="device_storage_ok">可用 %1$s</string>
+    <string name="device_storage_low">可用 %1$s，需要 %2$s。請清理空間後重新檢測。</string>
+    <string name="device_storage_local">可用 %1$s：夠從手機上的 IPSW 安裝；在線下載需要 %2$s。</string>
+    <string name="device_storage_installed">可用 %1$s（韌體已安裝）</string>
+    <string name="device_unsupported">這臺裝置無法運行 iOS。</string>
+
+    <string name="gpu_title">圖形</string>
+    <string name="gpu_body">iOS 儘量用這臺裝置的 GPU 繪製。沒有 GPU 時 iOS 用處理器繪製：能用，但很慢。</string>
+    <string name="gpu_checking">正在檢測 GPU…</string>
+    <string name="gpu_ok">GPU 可以為 iOS 繪製。</string>
+    <string name="gpu_no_host">這個版本的 App 不帶 GPU 支援：iOS 將用處理器繪製。</string>
+    <string name="gpu_refused">GPU 無法為 iOS 繪製：iOS 將用處理器繪製（較慢）。</string>
+
+    <string name="background_title">後臺運行</string>
+    <string name="background_body">iOS 由幾百個進程組成。Android 會結束一個 App 超過 32 個的子進程（“幽靈進程”限制），除非解除這個限制，否則 iOS 會被結束。</string>
+    <string name="phantom_item">子進程限制</string>
+    <string name="phantom_off">已解除</string>
+    <string name="phantom_adb_confirmed">已用 ADB 解除（按你的確認）</string>
+    <string name="phantom_on">開啟中：iOS 會被結束</string>
+    <string name="phantom_not_needed">這個 Android 版本沒有這項限制。</string>
+    <string name="phantom_how_settings">在開發人員選項中打開<b>停用子進程限制</b>（Disable child process restrictions），然後回到這裡。</string>
+    <string name="phantom_how_devoptions">開發人員選項還沒有打開。進入<b>關於手機</b>，連續點按<b>版本號碼</b>（有些手機是系統版本號碼）七次，然後回到這裡。</string>
+    <string name="phantom_how_adb">這個 Android 版本只能在電腦上用 ADB 解除（需打開 USB 偵錯）。運行：</string>
+    <string name="phantom_how_adb_fallback">如果手機上沒有這個開關，可以在電腦上用 ADB 解除：</string>
+    <string name="phantom_open_devoptions">打開開發人員選項</string>
+    <string name="phantom_open_about">打開關於手機</string>
+    <string name="phantom_copy">複製命令</string>
+    <string name="phantom_copied">已複製</string>
+    <string name="phantom_did_adb">我已用 ADB 解除</string>
+    <string name="phantom_adb_xiaomi">小米、紅米、POCO 手機需先在開發人員選項中打開<b>USB 偵錯（安全設定）</b>，否則最後一條命令會被拒絕。</string>
+    <string name="phantom_adb_note">App 讀不到 ADB 設定的限制。重啟手機後設定可能失效；如果重啟後 iOS 被結束，請再運行一次。</string>
+    <string name="battery_item">電池優化</string>
+    <string name="battery_off">已對 iRun 關閉</string>
+    <string name="battery_on">開啟中：Android 可能在後臺結束下載或 iOS</string>
+    <string name="battery_allow">允許後臺運行</string>
+    <string name="vendor_hint">部分手機（小米、華為、OPPO、vivo 等）還需要在系統的應用程式設定中允許 iRun 自啟動和後臺運行。</string>
+
+    <string name="firmware_title">iOS 韌體</string>
+    <string name="firmware_body">適用於 %3$s 的 iOS %1$s（%2$s），來自 Apple 的伺服器：只下載 iRun 用到的部分，共 %4$s。</string>
+    <string name="firmware_installed">韌體已安裝。</string>
+    <string name="firmware_metered">當前是計費網路（行動資料？），下載量為 %1$s。</string>
+    <string name="firmware_download">下載</string>
+    <string name="firmware_pause">暫停</string>
+    <string name="firmware_resume">繼續</string>
+    <string name="firmware_progress">%1$s / %2$s</string>
+    <string name="firmware_speed">%1$s/s · 剩餘約 %2$s</string>
+    <string name="firmware_connecting">正在連接 Apple…</string>
+    <string name="firmware_waiting">連接中斷，%1$d 秒後重試…</string>
+    <string name="firmware_verifying">正在校驗下載的文件…</string>
+    <string name="firmware_paused">已暫停</string>
+    <string name="firmware_error">下載失敗：%1$s</string>
+    <string name="firmware_no_space">可用儲存不足</string>
+    <string name="firmware_downloaded">韌體已下載並校驗。</string>
+    <string name="install_body">接下來在這臺裝置上解包並準備韌體，需要幾分鐘。期間可以離開 App，最好接上充電器。</string>
+    <string name="install_starting">正在開始…</string>
+    <string name="install_system">正在解包系統</string>
+    <string name="install_cryptex">正在解包共享緩存</string>
+    <string name="install_cache">正在準備共享緩存</string>
+    <string name="install_registry">正在生成硬體描述</string>
+    <string name="install_data">正在建立資料卷</string>
+    <string name="install_start">開始準備</string>
+    <string name="install_failed">準備失敗：%1$s</string>
+    <string name="install_keep_open">正在估算剩餘時間…</string>
+    <string name="time_left">剩餘約 %1$s</string>
+    <string name="notification_title_install">正在準備 iOS 韌體</string>
+    <string name="firmware_delete">刪除下載</string>
+
+    <string name="first_boot_title">首次啟動</string>
+    <string name="first_boot_body">iOS 的首次啟動會建立應用程式註冊庫和主螢幕，<b>大約需要一分鐘</b>，以後啟動會更快。\n\n• 保持 iRun 在前臺、螢幕常亮。不要從最近任務裡劃掉它：那會結束 iOS。\n• 最好接上充電器：處理器會滿負荷工作。\n• 從左邊緣滑動的 Android 返回手勢就是 iOS 的返回；音量鍵就是 iPhone 的音量鍵。</string>
+    <string name="first_boot_start">啟動 iOS</string>
+    <string name="first_boot_no_firmware">韌體還沒有安裝。</string>
+
+    <string name="minutes">%1$d 分鐘</string>
+    <string name="hours_minutes">%1$d 小時 %2$d 分鐘</string>
+    <string name="seconds">不到一分鐘</string>
+
+    <string name="notification_channel">韌體下載</string>
+    <string name="notification_title">正在下載 iOS 韌體</string>
+    <!-- 安裝分享給 iRun 或用它打開的 IPA 文件（InstallActivity、Installer），
+         以及把其他分享的文件傳送到 iOS 的檔案（FileTransfer）。 -->
+    <string name="share_target">傳送到 iOS</string>
+    <string name="file_sent">已傳送到 iOS：%1$s</string>
+    <string name="ipa_not_zip">%1$s 不是 IPA 文件（不是 ZIP 壓縮包）。</string>
+    <string name="ipa_no_payload">%1$s 裡沒有 App（缺少 Payload 文件夾）。</string>
+    <string name="ipa_no_ios">請先在 iRun 中完成 iOS 的設定。</string>
+    <string name="ipa_no_space">儲存空間不足：需要 %1$s，可用 %2$s。</string>
+    <string name="ipa_read_failed">無法讀取 %1$s。</string>
+
+    <string name="local_open">打開本地 IPSW</string>
+    <string name="local_install">正在從本地 IPSW 準備系統</string>
+    <string name="local_cancel">取消準備</string>
+    <string name="local_hint">請選擇手機本地的原始 iPhone 14 IPSW。首次安裝可能仍需聯網獲取少量 Apple 密鑰資料。</string>
+
+
+    <!-- 語言（SetupActivity 的第一步，SettingsActivity）。 -->
+    <string name="language_title">語言</string>
+    <string name="language_body">選擇 iRun 設定流程和設定使用的語言，之後可以在「設定」裡更改。</string>
+    <string name="language_system">跟隨系統語言</string>
+    <string name="language_english">English</string>
+    <string name="language_chinese">繁體中文</string>
+    <string name="settings_language">語言</string>
+
+    <!-- 設定（SettingsActivity），長按 App 圖標進入。 -->
+    <string name="settings_title">設定</string>
+    <string name="settings_version">版本 %1$s</string>
+    <string name="settings_update">檢查更新</string>
+    <string name="settings_feedback">反饋問題</string>
+    <string name="settings_feedback_detail">在 GitHub 上提交：問題報告、提問或建議</string>
+    <string name="settings_logs">分享日誌</string>
+    <string name="settings_logs_detail">iOS、GPU 和安裝過程的日誌，打包成 ZIP 文件</string>
+    <string name="settings_send_file">傳送檔案到 iOS</string>
+    <string name="settings_send_file_detail">選擇檔案，傳送後會出現在 iOS 的「檔案」裡</string>
+    <string name="logs_collecting">正在收集日誌…</string>
+    <string name="logs_failed">收集日誌失敗：%1$s</string>
+    <string name="settings_about">關於</string>
+    <string name="settings_licenses">開源許可</string>
+    <string name="about_body">iRun 在一個 Android App 裡運行 iPhone 的系統 iOS，直接跑在這臺裝置的處理器上。</string>
+    <string name="about_site">網站</string>
+    <string name="about_source">源代碼</string>
+    <string name="about_releases">所有版本</string>
+    <string name="about_firmware">iOS 韌體是 Apple 的軟體，從 Apple 的伺服器下載，按 Apple 的許可協議使用；iRun 本身不含任何韌體。iRun 與 Apple、Google 均無關聯。</string>
+    <string name="about_trademark">iRun 的名稱和圖標屬於本項目：代碼的許可證不授予對它們的任何權利（見源代碼中的 TRADEMARKS.md）。</string>
+    <string name="licenses_body">iRun 是自由軟體：你可以按 GNU 通用公共許可證第 3 版或（由你選擇）任何更新的版本分發和修改它。它不提供任何擔保。</string>
+    <string name="licenses_gpl">GNU 通用公共許可證</string>
+    <string name="licenses_notices">各組件的許可聲明</string>
+    <string name="licenses_components">第三方組件</string>
+    <string name="licenses_missing">這個版本沒有 %1$s。</string>
+
+    <string name="update_title">iRun %1$s 已發佈（當前 %2$s）</string>
+    <string name="update_no_notes">這個版本沒有更新說明。</string>
+    <string name="update_download">下載</string>
+    <string name="update_later">稍後</string>
+    <string name="update_skip">跳過此版本</string>
+    <string name="update_page">發佈頁面</string>
+    <string name="update_checking">正在檢查…</string>
+    <string name="update_latest">%1$s 已是最新版本</string>
+    <string name="update_available">有新版本 %1$s</string>
+    <string name="update_failed">檢查失敗：%1$s</string>
+
+</resources>

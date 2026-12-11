@@ -18,7 +18,9 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.zip.CRC32;
 import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
@@ -29,6 +31,14 @@ import java.util.zip.Inflater;
  * (the shared cache; a watch has none) and the device tree. Which they are is the Device's. Each goes to files/firmware/NAME.part, from
  * where it stopped, until it is whole; then its CRC (the zip's) is checked and it is
  * renamed NAME. Run by DownloadService; the guide shows `status`.
+ *
+ * The download is chunked and parallel: what is left of a member is split into 64 MB
+ * chunks fetched on four connections at once (one connection alone is ~1 MB/s from
+ * Apple's CDN). A chunk lives in NAME.part.chunk&lt;offset&gt; until every chunk is there,
+ * then they are appended to NAME.part in order. NAME.part is always a valid prefix of
+ * the member, so a .part written by the older single-connection build resumes exactly,
+ * and a chunk whose offset no longer lines up with the prefix is dropped and fetched
+ * again.
  */
 final class FirmwareDownload {
     private static final String TAG = "iRun";
@@ -52,11 +62,20 @@ final class FirmwareDownload {
 
     static final Status status = new Status();
 
+    /** A member is fetched in chunks of this size, on this many connections at once. */
+    private static final long CHUNK = 64L << 20;
+    private static final int WORKERS = 4;
+
     private final Context context;
     private final Device device;  // whose firmware this downloads
     private volatile boolean stopped;
-    private volatile HttpURLConnection current;
+    /** Connections in flight; stop() disconnects them all. Guarded by liveLock. */
+    private final Object liveLock = new Object();
+    private final Set<HttpURLConnection> live = new HashSet<>();
     private String etag;
+    /** Progress sampling for the speed average; only touched under progressLock. */
+    private final Object progressLock = new Object();
+    private long sampleAt, sampleDone;
 
     FirmwareDownload(Context c) {
         context = c.getApplicationContext();
@@ -69,7 +88,7 @@ final class FirmwareDownload {
 
     /** Where a member goes, whole and checked. */
     static File file(Context c, String member) {
-        return new File(dir(c), member.substring(member.lastIndexOf('/') + 1));
+        return new File(dir(c), fileName(member));
     }
 
     private static File part(Context c, String member) {
@@ -84,14 +103,56 @@ final class FirmwareDownload {
     /** How much is on the device: what the guide shows before a download starts again. */
     static long have(Context c) {
         long n = 0;
-        for (String m : Device.current(c).members) n += file(c, m).exists() ? sizeOf(c, m) : part(c, m).length();
+        for (String m : Device.current(c).members)
+            n += file(c, m).exists() ? sizeOf(c, m) : part(c, m).length() + completeChunks(c, m);
         return n;
+    }
+
+    /** Bytes already fetched for a member in whole chunk files (their prefix is in .part). */
+    private static long completeChunks(Context c, String member) {
+        File p = part(c, member);
+        long prefix = p.length(), total = sizeOf(c, member), n = 0;
+        for (File f : chunkFiles(c, member)) {
+            long off = chunkOffset(f);
+            if (off < prefix || off >= total) continue;
+            // Only chunks on this prefix's grid count: a merge stopped halfway moves
+            // the prefix, and the chunks past it no longer line up and are re-fetched.
+            if ((off - prefix) % CHUNK != 0) continue;
+            if (f.length() == Math.min(off + CHUNK, total) - off) n += f.length();
+        }
+        return n;
+    }
+
+    /** NAME.part.chunk&lt;offset&gt; files for a member, in any state. */
+    private static File[] chunkFiles(Context c, String member) {
+        File[] fs = dir(c).listFiles((d, name) -> name.startsWith(chunkBase(member)));
+        return fs == null ? new File[0] : fs;
+    }
+
+    private static String chunkBase(String member) {
+        return fileName(member) + ".part.chunk";
+    }
+
+    private static String fileName(String member) {
+        return member.substring(member.lastIndexOf('/') + 1);
+    }
+
+    /** The offset a chunk file holds, or -1 when its name does not parse. */
+    private static long chunkOffset(File chunk) {
+        String name = chunk.getName();
+        int i = name.lastIndexOf(".chunk");
+        try {
+            return Long.parseLong(name.substring(i + 6));
+        } catch (NumberFormatException | IndexOutOfBoundsException e) {
+            return -1;
+        }
     }
 
     static void delete(Context c) {
         for (String m : Device.current(c).members) {
             file(c, m).delete();
             part(c, m).delete();
+            for (File f : chunkFiles(c, m)) f.delete();
         }
         status.phase = Phase.IDLE;
         status.done = 0;
@@ -106,8 +167,24 @@ final class FirmwareDownload {
     /** Ends the download where it is (from any thread); run() returns with PAUSED. */
     void stop() {
         stopped = true;
-        HttpURLConnection c = current;
-        if (c != null) c.disconnect();
+        disconnectAll();
+    }
+
+    /** Disconnects every connection in flight (from any thread). */
+    private void disconnectAll() {
+        HttpURLConnection[] cs;
+        synchronized (liveLock) {
+            cs = live.toArray(new HttpURLConnection[0]);
+        }
+        for (HttpURLConnection c : cs) c.disconnect();
+    }
+
+    /** Forgets a connection and closes it. */
+    private void untrack(HttpURLConnection c) {
+        synchronized (liveLock) {
+            live.remove(c);
+        }
+        c.disconnect();
     }
 
     private static final class Stopped extends IOException { }
@@ -272,34 +349,20 @@ final class FirmwareDownload {
             part.delete();
             have = 0;
         }
+        long already = completeChunks(context, m.name);
         long free = Setup.freeStorage(context);
-        if (!new File(Kernel.home(context), "setup-ignore-space").exists() && free < m.compressedSize - have + (256L << 20))
+        if (!new File(Kernel.home(context), "setup-ignore-space").exists()
+                && free < m.compressedSize - have - already + (256L << 20))
             throw new Failed("not enough free storage", true);
         if (have < m.compressedSize) {
-            HttpURLConnection c = open(m.data + have, m.data + m.compressedSize - 1);
             status.phase = Phase.DOWNLOADING;
-            byte[] buf = new byte[1 << 20];
-            long sampleAt = System.nanoTime(), sampleDone = status.done;
-            try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(part, true)) {
-                for (int n; have < m.compressedSize && (n = in.read(buf, 0, (int) Math.min(buf.length, m.compressedSize - have))) > 0; ) {
-                    if (stopped) throw new Stopped();
-                    out.write(buf, 0, n);
-                    have += n;
-                    status.done += n;
-                    long now = System.nanoTime();
-                    if (now - sampleAt >= 1_000_000_000L) {
-                        double rate = (status.done - sampleDone) * 1e9 / (now - sampleAt);
-                        status.speed = status.speed == 0 ? rate : 0.8 * status.speed + 0.2 * rate;
-                        sampleAt = now;
-                        sampleDone = status.done;
-                    }
-                }
-            } finally {
-                current = null;
-                c.disconnect();
+            synchronized (progressLock) {
+                sampleAt = System.nanoTime();
+                sampleDone = status.done;
             }
-            if (stopped) throw new Stopped();
-            if (have < m.compressedSize) throw new IOException("the connection ended early");
+            downloadChunks(m, part, have);
+            mergeChunks(m, part, have);
+            if (part.length() != m.compressedSize) throw new IOException("short member after merging chunks");
         }
         status.phase = Phase.VERIFYING;
         if (m.method == 8) {
@@ -318,6 +381,115 @@ final class FirmwareDownload {
         }
         if (!part.renameTo(whole)) throw new Failed("cannot rename " + part, false);
         Log.i(TAG, "firmware: " + m.name + " downloaded");
+    }
+
+    /**
+     * Fetches what is left of a member in CHUNK pieces on WORKERS connections at once.
+     * The plan covers the archive offsets still missing, chunk i starting at have +
+     * i * CHUNK; a chunk file is trusted only when it holds exactly its piece, so a
+     * retry after a failure or a pause reuses what is already on disk.
+     */
+    private void downloadChunks(Member m, File part, long have) throws IOException {
+        List<long[]> plan = new ArrayList<>();
+        for (long s = have; s < m.compressedSize; s += CHUNK)
+            plan.add(new long[]{s, Math.min(s + CHUNK, m.compressedSize)});
+        // Drop chunk files that no longer line up with the prefix: a merge stopped
+        // halfway moves the prefix into the middle of a chunk, and its file is stale.
+        for (File f : chunkFiles(context, m.name)) {
+            long off = chunkOffset(f);
+            boolean linedUp = false;
+            for (long[] c : plan)
+                if (c[0] == off && f.length() == c[1] - c[0]) { linedUp = true; break; }
+            if (!linedUp) f.delete();
+        }
+        final IOException[] errors = new IOException[plan.size()];
+        Thread[] workers = new Thread[WORKERS];
+        for (int w = 0; w < WORKERS; w++) {
+            final int worker = w;
+            workers[w] = new Thread(() -> {
+                for (int i = worker; i < plan.size(); i += WORKERS) {
+                    if (stopped) return;
+                    long[] c = plan.get(i);
+                    File chunk = new File(part.getPath() + ".chunk" + c[0]);
+                    if (chunk.exists() && chunk.length() == c[1] - c[0]) continue;  // already there
+                    try {
+                        fetchChunk(m, chunk, c[0], c[1]);
+                    } catch (IOException e) {
+                        errors[i] = e;
+                        disconnectAll();  // stop the other workers at once
+                        return;
+                    }
+                }
+            }, "irun-dl-" + w);
+            workers[w].start();
+        }
+        for (Thread t : workers) {
+            try {
+                t.join();
+            } catch (InterruptedException e) {
+                stop();
+            }
+        }
+        if (stopped) throw new Stopped();
+        for (IOException e : errors) if (e != null) throw e;
+    }
+
+    /** One piece, [from, to) of the member's compressed bytes, into its own file. */
+    private void fetchChunk(Member m, File chunk, long from, long to) throws IOException {
+        if (stopped) throw new Stopped();
+        chunk.delete();  // a half piece is fetched whole again, never resumed
+        HttpURLConnection c = open(m.data + from, m.data + to - 1);
+        byte[] buf = new byte[1 << 20];
+        long got = 0, want = to - from;
+        try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(chunk)) {
+            for (int n; got < want && (n = in.read(buf, 0, (int) Math.min(buf.length, want - got))) > 0; ) {
+                if (stopped) throw new Stopped();
+                out.write(buf, 0, n);
+                got += n;
+                noteProgress(n);
+            }
+        } catch (IOException e) {
+            if (stopped) throw new Stopped();
+            throw e;
+        } finally {
+            untrack(c);
+        }
+        if (stopped) throw new Stopped();
+        if (got < want) throw new IOException("the connection ended early");
+    }
+
+    /** Appends every chunk, in order, to the member's .part file, then drops them. */
+    private void mergeChunks(Member m, File part, long have) throws IOException {
+        byte[] buf = new byte[1 << 20];
+        for (long s = have; s < m.compressedSize; s += CHUNK) {
+            if (stopped) throw new Stopped();
+            long end = Math.min(s + CHUNK, m.compressedSize);
+            File chunk = new File(part.getPath() + ".chunk" + s);
+            if (!chunk.exists() || chunk.length() != end - s)
+                throw new IOException("missing chunk at " + s);
+            try (InputStream in = new FileInputStream(chunk);
+                 OutputStream out = new FileOutputStream(part, true)) {
+                for (int n; (n = in.read(buf)) > 0; ) {
+                    if (stopped) throw new Stopped();
+                    out.write(buf, 0, n);
+                }
+            }
+            chunk.delete();
+        }
+    }
+
+    /** Adds bytes to the shown progress and refreshes the smoothed speed, from any worker. */
+    private void noteProgress(long n) {
+        synchronized (progressLock) {
+            status.done += n;
+            long now = System.nanoTime();
+            if (now - sampleAt >= 1_000_000_000L) {
+                double rate = (status.done - sampleDone) * 1e9 / (now - sampleAt);
+                status.speed = status.speed == 0 ? rate : 0.8 * status.speed + 0.2 * rate;
+                sampleAt = now;
+                sampleDone = status.done;
+            }
+        }
     }
 
     private long crc(File f) throws IOException {
@@ -380,8 +552,7 @@ final class FirmwareDownload {
         try (InputStream in = c.getInputStream()) {
             return readAll(in);
         } finally {
-            current = null;
-            c.disconnect();
+            untrack(c);
         }
     }
 
@@ -389,28 +560,37 @@ final class FirmwareDownload {
     private HttpURLConnection open(long from, long to) throws IOException {
         if (stopped) throw new Stopped();
         HttpURLConnection c = (HttpURLConnection) new URL(device.ipswUrl).openConnection();
-        current = c;
         c.setConnectTimeout(20000);
         c.setReadTimeout(30000);
         c.setRequestProperty("Accept-Encoding", "identity");
         c.setRequestProperty("Range", from < 0 ? "bytes=" + from : "bytes=" + from + "-" + to);
         if (etag != null) c.setRequestProperty("If-Range", etag);
-        int code = c.getResponseCode();
-        if (code != 206) {
-            c.disconnect();
-            current = null;
-            if (code == 200) throw new Failed("the firmware on Apple's server has changed", false);
-            if (code == 404 || code == 410) throw new Failed("the firmware is no longer on Apple's server (" + code + ")", false);
-            throw new IOException("HTTP " + code);
+        synchronized (liveLock) {
+            if (stopped) {
+                c.disconnect();
+                throw new Stopped();
+            }
+            live.add(c);
         }
-        // Content-Range: bytes A-B/TOTAL: the archive this build knows.
-        String range = c.getHeaderField("Content-Range");
-        if (range != null && range.contains("/")) {
-            String total = range.substring(range.indexOf('/') + 1).trim();
-            if (!total.equals("*") && Long.parseLong(total) != device.ipswSize)
-                throw new Failed("the firmware on Apple's server is not the expected one", false);
+        try {
+            int code = c.getResponseCode();
+            if (code != 206) {
+                if (code == 200) throw new Failed("the firmware on Apple's server has changed", false);
+                if (code == 404 || code == 410) throw new Failed("the firmware is no longer on Apple's server (" + code + ")", false);
+                throw new IOException("HTTP " + code);
+            }
+            // Content-Range: bytes A-B/TOTAL: the archive this build knows.
+            String range = c.getHeaderField("Content-Range");
+            if (range != null && range.contains("/")) {
+                String total = range.substring(range.indexOf('/') + 1).trim();
+                if (!total.equals("*") && Long.parseLong(total) != device.ipswSize)
+                    throw new Failed("the firmware on Apple's server is not the expected one", false);
+            }
+            if (etag == null) etag = c.getHeaderField("ETag");
+        } catch (IOException | RuntimeException e) {
+            untrack(c);
+            throw e;
         }
-        if (etag == null) etag = c.getHeaderField("ETag");
         return c;
     }
 }

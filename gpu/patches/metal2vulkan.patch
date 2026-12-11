@@ -566,7 +566,7 @@ index 066945f6a9e8d94b8bf63a2e3608f190c9acba74..b2b179eaa2bcff018fbca5111c4e7eb9
          if let Some(zeros) = zeros.filter(|_| !copies.is_empty()) {
              device.cmd_copy_buffer(command, zeros, buffer, &copies);
 diff --git a/crates/metal2vulkan-runtime/src/floor.rs b/crates/metal2vulkan-runtime/src/floor.rs
-index ce0d17137ac7e72d8f23b924c25fda476ecf8b31..d2120f45a091e8ac35405b3f4033111f659628d1 100644
+index ce0d17137ac7e72d8f23b924c25fda476ecf8b31..3c1a6a84d62ce8fd2765538ca33bf4b080fe3c7e 100644
 --- a/crates/metal2vulkan-runtime/src/floor.rs
 +++ b/crates/metal2vulkan-runtime/src/floor.rs
 @@ -31,10 +31,17 @@ pub const OPTIONAL_INSTANCE_EXTENSIONS: &[&CStr] = &[ash::khr::portability_enume
@@ -697,32 +697,10 @@ index ce0d17137ac7e72d8f23b924c25fda476ecf8b31..d2120f45a091e8ac35405b3f4033111f
  ];
  
  /// The feature of the attachment feedback loop ([`ATTACHMENT_READ_EXTENSIONS`]): enabled where the
-@@ -815,6 +829,56 @@ pub(crate) const FILL_MODES: &[Feature] = &[feature!(core.fill_mode_non_solid =>
+@@ -815,6 +829,34 @@ pub(crate) const FILL_MODES: &[Feature] = &[feature!(core.fill_mode_non_solid =>
  /// without it (`Feature::AlphaToOne`). No answer chooses a second form.
  pub(crate) const ALPHA_TO_ONE: &[Feature] = &[feature!(core.alpha_to_one => AlphaToOne)];
  
-+/// The small floor: what a host asks for (`M2V_SMALL_FLOOR` set in its environment) whose
-+/// guest is a small system, a watch's, which draws with far less of Metal than a phone's. It
-+/// takes a device the floor refuses for two things alone, as ARM's Mali-G78 is:
-+/// `shaderOutputLayer` unreported ([`SMALL_WITHOUT`]: left off there, and a function that
-+/// writes `Layer` is then refused by the translator), and compute workgroups of
-+/// [`SMALL_WORKGROUP`] threads, not Metal's 1024 (the translator caps a kernel's threadgroup by
-+/// the device's limit, and a dispatch of more is refused). A phone's system needs more of such
-+/// a device than these (it blends into `R32Float`, which the G78 does not), so the floor
-+/// itself stays where it is: [`REQUIRED`] and the limits are what they were.
-+pub(crate) fn small() -> bool {
-+    static SMALL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-+    *SMALL.get_or_init(|| std::env::var_os("M2V_SMALL_FLOOR").is_some())
-+}
-+
-+/// A compute workgroup's threads, in all and along each of the first two axes, under the
-+/// small floor ([`small`]).
-+pub(crate) const SMALL_WORKGROUP: u32 = 512;
-+
-+/// The one feature of [`REQUIRED`] that the small floor ([`small`]) does without, by its
-+/// Vulkan name: enabled where the device reports it, as ever.
-+pub(crate) const SMALL_WITHOUT: &str = "shaderOutputLayer";
-+
 +/// The feature device creation enables where the device reports it, for a vertex or
 +/// post-tessellation vertex function's `[[clip_distance]]` and the render encoder's depth-range
 +/// folding twin; the translator refuses clip distances on a device without it and the encoder
@@ -754,7 +732,7 @@ index ce0d17137ac7e72d8f23b924c25fda476ecf8b31..d2120f45a091e8ac35405b3f4033111f
  /// The feature of `VK_KHR_shader_quad_control` (one of [`OPTIONAL_EXTENSIONS`]), which device
  /// creation enables where the device lists the extension and reports it: a fragment function whose
  /// group operations read, combine or count other lanes runs its quads whole
-@@ -844,6 +908,13 @@ pub(crate) const PIXEL_INTERLOCK: &[Feature] =
+@@ -844,6 +886,13 @@ pub(crate) const PIXEL_INTERLOCK: &[Feature] =
  pub(crate) const BARYCENTRICS: &[Feature] =
      &[feature!(barycentric.fragment_shader_barycentric => FragmentShaderBarycentric)];
  
@@ -768,7 +746,7 @@ index ce0d17137ac7e72d8f23b924c25fda476ecf8b31..d2120f45a091e8ac35405b3f4033111f
  /// The features of `VK_EXT_border_color_swizzle` ([`BORDER_SWIZZLE_EXTENSIONS`]): enabled together
  /// where the device lists the extensions and reports `borderColorSwizzleFromImage` (Vulkan requires
  /// `borderColorSwizzle` of a device that lists it), and neither otherwise. No answer chooses a
-@@ -930,6 +1001,10 @@ pub(crate) const ENABLED: &[&[Feature]] = &[
+@@ -930,6 +979,10 @@ pub(crate) const ENABLED: &[&[Feature]] = &[
      MIN_LOD_CLAMPS,
      FILL_MODES,
      ALPHA_TO_ONE,
@@ -779,7 +757,7 @@ index ce0d17137ac7e72d8f23b924c25fda476ecf8b31..d2120f45a091e8ac35405b3f4033111f
      QUAD_CONTROL,
      PIXEL_INTERLOCK,
      BARYCENTRICS,
-@@ -1067,9 +1142,6 @@ pub enum Missing {
+@@ -1067,9 +1120,6 @@ pub enum Missing {
          /// lists: Vulkan answers which types a buffer can use only for a created device.
          offered: String,
      },
@@ -789,7 +767,7 @@ index ce0d17137ac7e72d8f23b924c25fda476ecf8b31..d2120f45a091e8ac35405b3f4033111f
      /// The layout of one of the runtime's descriptor sets, `set` 0 (empty) or 1 (the texture and
      /// sampler arrays), which `vkGetDescriptorSetLayoutSupport` reports unsupported. Vulkan
      /// answers it only for a created device, so `Device::new` asks it, and
-@@ -1102,7 +1174,6 @@ impl fmt::Display for Missing {
+@@ -1102,7 +1152,6 @@ impl fmt::Display for Missing {
                  f,
                  "a memory type with {flags} for buffers (the device offers buffers: {offered})"
              ),
@@ -797,7 +775,7 @@ index ce0d17137ac7e72d8f23b924c25fda476ecf8b31..d2120f45a091e8ac35405b3f4033111f
              Missing::SetLayout { set } => write!(
                  f,
                  "support for descriptor set {set}'s layout (vkGetDescriptorSetLayoutSupport)"
-@@ -1147,6 +1218,10 @@ impl std::error::Error for BelowFloor {}
+@@ -1147,6 +1196,10 @@ impl std::error::Error for BelowFloor {}
  /// `Debug` prints the answers, the extensions and the queue family, and leaves out the feature
  /// structures and the memory properties.
  pub struct Capabilities {
@@ -808,7 +786,7 @@ index ce0d17137ac7e72d8f23b924c25fda476ecf8b31..d2120f45a091e8ac35405b3f4033111f
      /// `shaderFloat16`: `half` arithmetic in 16 bits.
      pub float16: bool,
      /// `shaderStorageImageReadWithoutFormat`: storage-image reads without a declared format, on
-@@ -1168,6 +1243,9 @@ pub struct Capabilities {
+@@ -1168,6 +1221,9 @@ pub struct Capabilities {
      /// takes the offset as its own `Offset` operand. Where it is false, the sample branches over
      /// the offset's values, each branch with its value as `ConstOffset`.
      pub texel_offset_operand: bool,
@@ -818,7 +796,7 @@ index ce0d17137ac7e72d8f23b924c25fda476ecf8b31..d2120f45a091e8ac35405b3f4033111f
      /// Always true: the floor's descriptor limits hold the sampled-texture array's second
      /// elements, so a draw may read, through a texture, an attachment its own pass renders on
      /// every device, as Metal reads a render target. It reads through the attachment feedback loop
-@@ -1180,6 +1258,12 @@ pub struct Capabilities {
+@@ -1180,6 +1236,12 @@ pub struct Capabilities {
      /// whose functions can read a texture take. Where it does not hold, a draw reads through a
      /// copy of the image, and every pass renders through a render pass object.
      pub feedback_loop: bool,
@@ -831,7 +809,7 @@ index ce0d17137ac7e72d8f23b924c25fda476ecf8b31..d2120f45a091e8ac35405b3f4033111f
      /// The features device creation enables: every one the floor requires, each of the optional,
      /// step-rate, min-LOD, fill-mode, alpha-to-one, quad-control, pixel-interlock, linear-attachment
      /// and fault-report ones the device reports, the attachment-read ones where
-@@ -1223,6 +1307,7 @@ impl std::fmt::Debug for Capabilities {
+@@ -1223,6 +1285,7 @@ impl std::fmt::Debug for Capabilities {
                  &self.subgroup_uniform_control_flow,
              )
              .field("texel_offset_operand", &self.texel_offset_operand)
@@ -839,7 +817,7 @@ index ce0d17137ac7e72d8f23b924c25fda476ecf8b31..d2120f45a091e8ac35405b3f4033111f
              .field("attachment_reads", &self.attachment_reads)
              .field("feedback_loop", &self.feedback_loop)
              .field("extensions", &self.extensions)
-@@ -1337,6 +1422,7 @@ unsafe fn query(
+@@ -1337,6 +1400,7 @@ unsafe fn query(
          let feedback_loop_listed = listed(ash::ext::attachment_feedback_loop_layout::NAME);
          let divisor_listed = listed(ash::khr::vertex_attribute_divisor::NAME)
              || listed(ash::ext::vertex_attribute_divisor::NAME);
@@ -847,7 +825,7 @@ index ce0d17137ac7e72d8f23b924c25fda476ecf8b31..d2120f45a091e8ac35405b3f4033111f
          let border_swizzle_listed = listed(ash::ext::border_color_swizzle::NAME);
          let linear_attachment_listed = listed(ash::nv::linear_color_attachment::NAME);
          let fault_listed = listed(ash::ext::device_fault::NAME);
-@@ -1361,6 +1447,7 @@ unsafe fn query(
+@@ -1361,6 +1425,7 @@ unsafe fn query(
              portability,
              feedback_loop,
              divisor,
@@ -855,7 +833,7 @@ index ce0d17137ac7e72d8f23b924c25fda476ecf8b31..d2120f45a091e8ac35405b3f4033111f
              border_swizzle,
              linear_attachment,
              fault,
-@@ -1403,6 +1490,9 @@ unsafe fn query(
+@@ -1403,6 +1468,9 @@ unsafe fn query(
          if divisor_listed {
              features = features.push_next(&mut *divisor);
          }
@@ -865,7 +843,7 @@ index ce0d17137ac7e72d8f23b924c25fda476ecf8b31..d2120f45a091e8ac35405b3f4033111f
          if border_swizzle_listed {
              features = features.push_next(&mut *border_swizzle);
          }
-@@ -1447,6 +1537,7 @@ unsafe fn query(
+@@ -1447,6 +1515,7 @@ unsafe fn query(
          portability.p_next = std::ptr::null_mut();
          feedback_loop.p_next = std::ptr::null_mut();
          divisor.p_next = std::ptr::null_mut();
@@ -873,40 +851,7 @@ index ce0d17137ac7e72d8f23b924c25fda476ecf8b31..d2120f45a091e8ac35405b3f4033111f
          border_swizzle.p_next = std::ptr::null_mut();
          linear_attachment.p_next = std::ptr::null_mut();
          fault.p_next = std::ptr::null_mut();
-@@ -1472,6 +1563,11 @@ unsafe fn query(
- 
- /// Decides from what [`query`] read.
- pub(crate) fn decide(device: &Queried) -> Result<Capabilities, BelowFloor> {
-+    decide_under(device, small())
-+}
-+
-+/// [`decide`] under the floor (`small` false) or the small floor ([`small`]).
-+pub(crate) fn decide_under(device: &Queried, small: bool) -> Result<Capabilities, BelowFloor> {
-     if device.version < VERSION {
-         return Err(BelowFloor {
-             missing: vec![Missing::Version(device.version)],
-@@ -1497,7 +1593,7 @@ pub(crate) fn decide(device: &Queried) -> Result<Capabilities, BelowFloor> {
-     for feature in REQUIRED.iter().chain(portability) {
-         if *(feature.field)(&mut reported) == vk::TRUE {
-             *(feature.field)(&mut features) = vk::TRUE;
--        } else {
-+        } else if !(small && vulkan_name(feature.member) == SMALL_WITHOUT) {
-             missing.push(Missing::Feature {
-                 structure: feature.structure,
-                 member: vulkan_name(feature.member),
-@@ -1505,6 +1601,11 @@ pub(crate) fn decide(device: &Queried) -> Result<Capabilities, BelowFloor> {
-         }
-     }
-     for (name, value, needed) in limits(device) {
-+        let needed = if small && name.starts_with("maxComputeWorkGroup") {
-+            needed.min(SMALL_WORKGROUP)
-+        } else {
-+            needed
-+        };
-         if value < needed {
-             missing.push(Missing::Limit {
-                 name,
-@@ -1533,11 +1634,13 @@ pub(crate) fn decide(device: &Queried) -> Result<Capabilities, BelowFloor> {
+@@ -1533,11 +1602,13 @@ pub(crate) fn decide(device: &Queried) -> Result<Capabilities, BelowFloor> {
      if let Err(lacking) = choose(&device.memory, u32::MAX) {
          missing.extend(lacking);
      }
@@ -925,7 +870,7 @@ index ce0d17137ac7e72d8f23b924c25fda476ecf8b31..d2120f45a091e8ac35405b3f4033111f
      let Some((queue_family, _)) = family.filter(|_| missing.is_empty()) else {
          return Err(BelowFloor { missing });
      };
-@@ -1546,6 +1649,10 @@ pub(crate) fn decide(device: &Queried) -> Result<Capabilities, BelowFloor> {
+@@ -1546,6 +1617,10 @@ pub(crate) fn decide(device: &Queried) -> Result<Capabilities, BelowFloor> {
          .chain(MIN_LOD_CLAMPS)
          .chain(FILL_MODES)
          .chain(ALPHA_TO_ONE)
@@ -936,7 +881,7 @@ index ce0d17137ac7e72d8f23b924c25fda476ecf8b31..d2120f45a091e8ac35405b3f4033111f
          .chain(QUAD_CONTROL)
          .chain(PIXEL_INTERLOCK)
      {
-@@ -1563,6 +1670,13 @@ pub(crate) fn decide(device: &Queried) -> Result<Capabilities, BelowFloor> {
+@@ -1563,6 +1638,13 @@ pub(crate) fn decide(device: &Queried) -> Result<Capabilities, BelowFloor> {
              *(feature.field)(&mut features) = vk::TRUE;
          }
      }
@@ -950,7 +895,7 @@ index ce0d17137ac7e72d8f23b924c25fda476ecf8b31..d2120f45a091e8ac35405b3f4033111f
      let border_swizzle = BORDER_SWIZZLE_EXTENSIONS.iter().all(|&name| listed(name))
          && (BORDER_SWIZZLE.iter()).all(|feature| *(feature.field)(&mut reported) == vk::TRUE);
      if border_swizzle {
-@@ -1619,8 +1733,11 @@ pub(crate) fn decide(device: &Queried) -> Result<Capabilities, BelowFloor> {
+@@ -1619,8 +1701,11 @@ pub(crate) fn decide(device: &Queried) -> Result<Capabilities, BelowFloor> {
              .shader_subgroup_uniform_control_flow
              == vk::TRUE,
          texel_offset_operand: features.maintenance8.maintenance8 == vk::TRUE,
@@ -962,7 +907,7 @@ index ce0d17137ac7e72d8f23b924c25fda476ecf8b31..d2120f45a091e8ac35405b3f4033111f
          features,
          extensions: DEVICE_EXTENSIONS
              .iter()
-@@ -1629,7 +1746,9 @@ pub(crate) fn decide(device: &Queried) -> Result<Capabilities, BelowFloor> {
+@@ -1629,7 +1714,9 @@ pub(crate) fn decide(device: &Queried) -> Result<Capabilities, BelowFloor> {
                      .iter()
                      .filter(|&&extension| listed(extension)),
              )
@@ -972,7 +917,7 @@ index ce0d17137ac7e72d8f23b924c25fda476ecf8b31..d2120f45a091e8ac35405b3f4033111f
              .chain(BORDER_SWIZZLE_EXTENSIONS.iter().filter(|_| border_swizzle))
              .chain(BARYCENTRIC_EXTENSIONS.iter().filter(|_| barycentric))
              .chain(
-@@ -1921,16 +2040,3 @@ pub(crate) fn vulkan_name(member: &str) -> String {
+@@ -1921,16 +2008,3 @@ pub(crate) fn vulkan_name(member: &str) -> String {
      }
      name
  }
@@ -2321,7 +2266,7 @@ index 278decd83c21a8077e0642ed5371fb2892f118b4..fdf2fd38f7cc2743db59bf8db9854924
      /// after N draws over a target cleared to `(0, 0, 0, 1)` every texel holds
      /// `c * 3^N + (k + 1)(3^N - 1) / 2` in channel `k`, exact only where each draw read what the
 diff --git a/crates/metal2vulkan-runtime/src/tests/floor.rs b/crates/metal2vulkan-runtime/src/tests/floor.rs
-index 945e7bf920e5e959858539e5310fac73acf213fc..db8463d2221b323fdd7579a629e073d66c2cdf01 100644
+index 945e7bf920e5e959858539e5310fac73acf213fc..e26a019413dfd7679897e40f5aceb34948f01814 100644
 --- a/crates/metal2vulkan-runtime/src/tests/floor.rs
 +++ b/crates/metal2vulkan-runtime/src/tests/floor.rs
 @@ -8,11 +8,12 @@ use crate::floor::{
@@ -2421,52 +2366,7 @@ index 945e7bf920e5e959858539e5310fac73acf213fc..db8463d2221b323fdd7579a629e073d6
      assert_eq!(enabled.core.occlusion_query_precise, vk::TRUE);
      assert_eq!(enabled.vulkan11.multiview, vk::TRUE);
      assert_eq!(enabled.vulkan11.shader_draw_parameters, vk::TRUE);
-@@ -476,6 +476,44 @@ fn a_device_at_the_floor_is_above_it() {
-     );
- }
- 
-+/// A device as ARM's Mali-G78 is: at the floor but for `shaderOutputLayer` and compute
-+/// workgroups of 512 threads.
-+fn under_the_floor_as_a_g78() -> Queried {
-+    let mut device = at_the_floor();
-+    device.features.vulkan12.shader_output_layer = vk::FALSE;
-+    device.limits.max_compute_work_group_invocations = 512;
-+    device.limits.max_compute_work_group_size = [512, 512, 512];
-+    device
-+}
-+
-+#[test]
-+fn the_small_floor_takes_a_device_without_the_layer_output_and_with_workgroups_of_512() {
-+    let device = under_the_floor_as_a_g78();
-+    let below = crate::floor::decide_under(&device, false).expect_err("under the floor");
-+    let named: Vec<String> = below.missing.iter().map(|m| format!("{m:?}")).collect();
-+    assert_eq!(named.len(), 4, "{named:?}");
-+    assert!(named[0].contains("shaderOutputLayer"), "{named:?}");
-+    assert!(named[1..].iter().all(|m| m.contains("maxComputeWorkGroup")), "{named:?}");
-+    let capabilities =
-+        crate::floor::decide_under(&device, true).unwrap_or_else(|below| panic!("{below}"));
-+    // Left off, not asked of the device: the translator refuses what would write `Layer`.
-+    assert_eq!(capabilities.features.vulkan12.shader_output_layer, vk::FALSE);
-+}
-+
-+#[test]
-+fn the_small_floor_enables_the_layer_output_where_reported_and_is_the_floor_otherwise() {
-+    let capabilities = crate::floor::decide_under(&at_the_floor(), true)
-+        .unwrap_or_else(|below| panic!("{below}"));
-+    assert_eq!(capabilities.features.vulkan12.shader_output_layer, vk::TRUE);
-+    // Workgroups under 512 are under it too, and so is everything else the floor asks for.
-+    let mut device = under_the_floor_as_a_g78();
-+    device.limits.max_compute_work_group_invocations = 511;
-+    assert!(crate::floor::decide_under(&device, true).is_err());
-+    let mut device = under_the_floor_as_a_g78();
-+    device.features.core.shader_int64 = vk::FALSE;
-+    assert!(crate::floor::decide_under(&device, true).is_err());
-+}
-+
- #[test]
- fn each_missing_feature_is_named() {
-     const V11: &str = "VkPhysicalDeviceVulkan11Features";
-@@ -484,7 +522,7 @@ fn each_missing_feature_is_named() {
+@@ -484,7 +484,7 @@ fn each_missing_feature_is_named() {
      const CORE: &str = "VkPhysicalDeviceFeatures";
      const ROBUSTNESS2: &str = "VkPhysicalDeviceRobustness2FeaturesEXT";
      type Clear = fn(&mut Features);
@@ -2475,7 +2375,7 @@ index 945e7bf920e5e959858539e5310fac73acf213fc..db8463d2221b323fdd7579a629e073d6
          (
              |f| f.vulkan12.buffer_device_address = vk::FALSE,
              feature(V12, "bufferDeviceAddress"),
-@@ -653,10 +691,6 @@ fn each_missing_feature_is_named() {
+@@ -653,10 +653,6 @@ fn each_missing_feature_is_named() {
              |f| f.core.sample_rate_shading = vk::FALSE,
              feature(CORE, "sampleRateShading"),
          ),
@@ -2486,7 +2386,7 @@ index 945e7bf920e5e959858539e5310fac73acf213fc..db8463d2221b323fdd7579a629e073d6
          (
              |f| f.core.occlusion_query_precise = vk::FALSE,
              feature(CORE, "occlusionQueryPrecise"),
-@@ -705,10 +739,6 @@ fn each_missing_feature_is_named() {
+@@ -705,10 +701,6 @@ fn each_missing_feature_is_named() {
              |f| f.robustness2.null_descriptor = vk::FALSE,
              feature(ROBUSTNESS2, "nullDescriptor"),
          ),
@@ -2497,7 +2397,7 @@ index 945e7bf920e5e959858539e5310fac73acf213fc..db8463d2221b323fdd7579a629e073d6
          (
              |f| f.core.sampler_anisotropy = vk::FALSE,
              feature(CORE, "samplerAnisotropy"),
-@@ -746,22 +776,10 @@ fn each_missing_feature_is_named() {
+@@ -746,22 +738,10 @@ fn each_missing_feature_is_named() {
              |f| f.core.depth_clamp = vk::FALSE,
              feature(CORE, "depthClamp"),
          ),
@@ -2520,7 +2420,7 @@ index 945e7bf920e5e959858539e5310fac73acf213fc..db8463d2221b323fdd7579a629e073d6
          (
              |f| f.vulkan12.shader_output_viewport_index = vk::FALSE,
              feature(V12, "shaderOutputViewportIndex"),
-@@ -1311,7 +1329,6 @@ fn every_missing_item_is_named_at_once() {
+@@ -1311,7 +1291,6 @@ fn every_missing_item_is_named_at_once() {
          [
              Missing::Extension(ash::khr::swapchain::NAME),
              Missing::Extension(ash::ext::robustness2::NAME),
@@ -2528,7 +2428,7 @@ index 945e7bf920e5e959858539e5310fac73acf213fc..db8463d2221b323fdd7579a629e073d6
              Missing::Extension(ash::ext::line_rasterization::NAME),
              feature("VkPhysicalDeviceFeatures", "shaderInt64"),
              feature("VkPhysicalDeviceVulkan13Features", "dynamicRendering"),
-@@ -1334,7 +1351,7 @@ fn every_missing_item_is_named_at_once() {
+@@ -1334,7 +1313,7 @@ fn every_missing_item_is_named_at_once() {
      assert_eq!(
          below.to_string(),
          "the device is below the runtime's floor: it lacks VK_KHR_swapchain; \
@@ -2537,7 +2437,7 @@ index 945e7bf920e5e959858539e5310fac73acf213fc..db8463d2221b323fdd7579a629e073d6
           maxColorAttachments 4, below 8; a queue family with graphics and compute; a memory \
           type with VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT | VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | \
           VK_MEMORY_PROPERTY_HOST_COHERENT_BIT for buffers (the device offers buffers: type 0 \
-@@ -2022,7 +2039,7 @@ fn a_set_layout_the_device_does_not_support_is_named() {
+@@ -2022,7 +2001,7 @@ fn a_set_layout_the_device_does_not_support_is_named() {
  #[test]
  fn the_optional_features_decide_the_capabilities() {
      type Set = fn(&mut Features);
@@ -2546,7 +2446,7 @@ index 945e7bf920e5e959858539e5310fac73acf213fc..db8463d2221b323fdd7579a629e073d6
          (|f| f.vulkan12.shader_float16 = vk::TRUE, "float16"),
          (
              |f| f.core.shader_storage_image_read_without_format = vk::TRUE,
-@@ -2052,6 +2069,10 @@ fn the_optional_features_decide_the_capabilities() {
+@@ -2052,6 +2031,10 @@ fn the_optional_features_decide_the_capabilities() {
              |f| f.maintenance8.maintenance8 = vk::TRUE,
              "texel_offset_operand",
          ),
@@ -2557,7 +2457,7 @@ index 945e7bf920e5e959858539e5310fac73acf213fc..db8463d2221b323fdd7579a629e073d6
      ];
      assert_eq!(
          cases.len(),
-@@ -2077,6 +2098,7 @@ fn the_optional_features_decide_the_capabilities() {
+@@ -2077,6 +2060,7 @@ fn the_optional_features_decide_the_capabilities() {
                  capabilities.subgroup_uniform_control_flow,
              ),
              ("texel_offset_operand", capabilities.texel_offset_operand),
@@ -2565,7 +2465,7 @@ index 945e7bf920e5e959858539e5310fac73acf213fc..db8463d2221b323fdd7579a629e073d6
          ];
          for (name, value) in answers {
              assert_eq!(
-@@ -2153,6 +2175,11 @@ fn the_readme_states_the_floor() {
+@@ -2153,6 +2137,11 @@ fn the_readme_states_the_floor() {
                  .map(|name| (name, "instance, where offered")),
          )
          .chain(DEVICE_EXTENSIONS.iter().map(|name| (name, "device")))
@@ -2577,7 +2477,7 @@ index 945e7bf920e5e959858539e5310fac73acf213fc..db8463d2221b323fdd7579a629e073d6
          .chain(
              OPTIONAL_EXTENSIONS
                  .iter()
-@@ -2209,6 +2236,22 @@ fn the_readme_states_the_floor() {
+@@ -2209,6 +2198,22 @@ fn the_readme_states_the_floor() {
              ["Alpha-to-one feature", "Structure", "Used for"],
              ALPHA_TO_ONE,
          ),
@@ -2600,7 +2500,7 @@ index 945e7bf920e5e959858539e5310fac73acf213fc..db8463d2221b323fdd7579a629e073d6
          (
              ["Quad-control feature", "Structure", "Used for"],
              QUAD_CONTROL,
-@@ -2421,6 +2464,7 @@ fn every_device_the_loader_lists_is_above_the_floor() {
+@@ -2421,6 +2426,7 @@ fn every_device_the_loader_lists_is_above_the_floor() {
              mut robustness2,
              mut portability,
              mut feedback_loop,
@@ -2608,7 +2508,7 @@ index 945e7bf920e5e959858539e5310fac73acf213fc..db8463d2221b323fdd7579a629e073d6
              mut divisor,
              mut border_swizzle,
              mut linear_attachment,
-@@ -2462,6 +2506,9 @@ fn every_device_the_loader_lists_is_above_the_floor() {
+@@ -2462,6 +2468,9 @@ fn every_device_the_loader_lists_is_above_the_floor() {
          if capabilities.feedback_loop {
              features = features.push_next(&mut feedback_loop);
          }
@@ -2618,7 +2518,7 @@ index 945e7bf920e5e959858539e5310fac73acf213fc..db8463d2221b323fdd7579a629e073d6
          if enabled(ash::khr::vertex_attribute_divisor::NAME)
              || enabled(ash::ext::vertex_attribute_divisor::NAME)
          {
-@@ -2643,29 +2690,108 @@ fn a_device_with_no_cached_coherent_type_opens_where_the_floor_chooses_its_types
+@@ -2643,29 +2652,108 @@ fn a_device_with_no_cached_coherent_type_opens_where_the_floor_chooses_its_types
      });
  }
  
@@ -2925,23 +2825,6 @@ index 3cf89d9d7df8d94a6bea36efdd24b09185d37d94..394dcfc65cd425c890df7fb7f6cf040a
              let patch_state = state(name, &device, &patch);
              // A draw reads the gone texture while it lives, then it goes and its index is free.
              let out = buffers.of(&device, &[0; 8 * RECORD]);
-diff --git a/crates/metal2vulkan-runtime/src/tests/one_path.rs b/crates/metal2vulkan-runtime/src/tests/one_path.rs
-index 650adbd23e30f9fea89138b845337635ca691593..78da036e553d05f885feb95874ba453c8224061b 100644
---- a/crates/metal2vulkan-runtime/src/tests/one_path.rs
-+++ b/crates/metal2vulkan-runtime/src/tests/one_path.rs
-@@ -76,6 +76,12 @@ const DEVICE_TYPE: &[&str] = &["device_type", "deviceType"];
- /// The lines that may hold what the scan finds on them, each by its crate's path and its text
- /// with the comment removed and trimmed.
- const ALLOWED: &[(&str, &str)] = &[
-+    // The small floor (floor.rs, `small`): what the host asks for a guest that draws with less,
-+    // a watch's. It names no device: which devices are over it is decided by Vulkan's queries.
-+    (
-+        "metal2vulkan-runtime/src/floor.rs",
-+        "*SMALL.get_or_init(|| std::env::var_os(\"M2V_SMALL_FLOOR\").is_some())",
-+    ),
-     // Unified memory, decided by Vulkan's device type alone (rule 2).
-     (
-         "metal2vulkan-runtime/src/device.rs",
 diff --git a/crates/metal2vulkan-runtime/src/tests/opengl_mode.rs b/crates/metal2vulkan-runtime/src/tests/opengl_mode.rs
 index 5a7dc7c79e9f29ce74a6ba0eb8fa36fa10818900..713d737a3ebfe8612be9c4124191b3fdee23d314 100644
 --- a/crates/metal2vulkan-runtime/src/tests/opengl_mode.rs
@@ -3279,7 +3162,7 @@ index f8632e0cf67da5ae82cfc133fc8d5f065e15300c..d62d4c4c650df4186c87041f8740161e
              let mut buffers = Buffers::new(&device);
              let out = buffers.of(&device, &[0u8; 32 * 16]);
 diff --git a/crates/metal2vulkan-runtime/src/texture.rs b/crates/metal2vulkan-runtime/src/texture.rs
-index 535f1eed0ad0d026ef1a68341b5dcdcccb1d3fc4..7c624cf0d607c5acab29e0c6939458fc15df3947 100644
+index 535f1eed0ad0d026ef1a68341b5dcdcccb1d3fc4..ac63587694c0d5c8563e12743dbf4d7075cab49a 100644
 --- a/crates/metal2vulkan-runtime/src/texture.rs
 +++ b/crates/metal2vulkan-runtime/src/texture.rs
 @@ -2798,6 +2798,11 @@ struct Plan {
@@ -3387,73 +3270,6 @@ index 535f1eed0ad0d026ef1a68341b5dcdcccb1d3fc4..7c624cf0d607c5acab29e0c6939458fc
      })
  }
  
-@@ -8306,7 +8340,9 @@ impl Buffer {
-     /// [`Buffer::new_texture`] makes over the buffer of the plane's own format (`R16Unorm` and
-     /// `RG16Unorm`, or `R8Unorm` and `RG8Unorm`) at the plane's
-     /// place, in place where the device's linear image takes it and the counted copy elsewhere,
--    /// for the same causes; nothing else is copied. The texture answers `descriptor`, and its
-+    /// for the same causes; nothing else is copied. The texture answers `descriptor` without its
-+    /// `RenderTarget` and `ShaderWrite` bits, which the planes do not hold (a pass's render into
-+    /// it is refused at `attachment`, and no shader writes it), and its
-     /// [`Texture::gpu_resource_id`]'s word carries the range and matrix
-     /// (`TextureWord::of_ycbcr`). Its luma plane's view is its element of set 1's sampled-image
-     /// array and its chroma plane's its element of the second-plane array, which a function
-@@ -8327,9 +8363,9 @@ impl Buffer {
-     /// or a pass renders is [`Gap::TextureView`] of [`TextureViewKind::SecondPlane`].
-     ///
-     /// Err: [`Gap::TextureFormat`] for a format not held as its planes; [`Gap::YCbCrPlanes`] on a
--    /// device whose limits hold no second-plane array (`DeviceProfile::second_planes`), and for
--    /// `RenderTarget` or `ShaderWrite` usage or a swizzle other than each channel's own, which the
--    /// planes do not hold; [`Gap::TextureOverBuffer`] for a texture other than 2D of one level,
-+    /// device whose limits hold no second-plane array (`DeviceProfile::second_planes`), and for a
-+    /// swizzle other than each channel's own, which the planes do not hold;
-+    /// [`Gap::TextureOverBuffer`] for a texture other than 2D of one level,
-     /// sample and slice, and for `RGB10A8_2P_XR10` with `ShaderWrite` usage (Metal's unknown usage
-     /// included); for `RGB10A8_2P_XR10`, what [`Device::new_texture`] answers of a texture of the
-     /// format ([`Gap::TwoPlaneUse`] among them); and what [`Buffer::new_texture`] answers of
-@@ -8341,7 +8377,7 @@ impl Buffer {
-         planes: [(u64, u64); 2],
-         (range, matrix): (YCbCrRange, YCbCrMatrix),
-     ) -> Result<Texture, Error> {
--        let d = self.over_descriptor(descriptor);
-+        let mut d = self.over_descriptor(descriptor);
-         let pf = d.pixel_format;
-         if formats::second_plane(pf).is_some() {
-             return self.over_two_planes(&d, index, planes);
-@@ -8366,11 +8402,28 @@ impl Buffer {
-         if !device.core().translator.profile().second_planes() {
-             return planes_gap(YCbCrPlanesGap::SecondPlaneArray);
-         }
--        if d.usage.contains(TextureUsage::RENDER_TARGET) {
--            return planes_gap(YCbCrPlanesGap::RenderTarget);
--        }
--        if d.usage.contains(TextureUsage::SHADER_WRITE) {
--            return planes_gap(YCbCrPlanesGap::ShaderWrite);
-+        // A plane texture holds no image a pass renders or a shader writes (Vulkan's YCbCr
-+        // conversion image takes neither an attachment nor a storage view), so a descriptor that
-+        // declares those usages beside `ShaderRead` is made as the planes alone: the texture
-+        // answers the descriptor with the two bits dropped, and a pass that renders into it is
-+        // refused at `attachment` (the texture holds no `RenderTarget` usage) where the make used
-+        // to answer nil. Photos on iOS 26.1 asks for an `RGB8_420_2P` (540) texture over a
-+        // surface's plane 0 with usage `ShaderRead | ShaderWrite | RenderTarget` and only samples
-+        // it, and the full-size view drew black where the make was refused (tiann/iDroid#193).
-+        let declared = d.usage & (TextureUsage::RENDER_TARGET | TextureUsage::SHADER_WRITE);
-+        if !declared.is_empty() {
-+            // A descriptor that asks only to write or render is still refused: made as its
-+            // planes alone it would answer an empty usage, which `attachment` reads as Metal's
-+            // Unknown, and a color pass could attach its luma plane alone.
-+            if !d.usage.contains(TextureUsage::SHADER_READ) {
-+                let cause = if declared.contains(TextureUsage::RENDER_TARGET) {
-+                    YCbCrPlanesGap::RenderTarget
-+                } else {
-+                    YCbCrPlanesGap::ShaderWrite
-+                };
-+                return planes_gap(cause);
-+            }
-+            d.usage = d.usage.difference(declared);
-         }
-         if d.swizzle != TextureSwizzleChannels::DEFAULT {
-             return planes_gap(YCbCrPlanesGap::Swizzle);
 diff --git a/crates/metal2vulkan-runtime/src/times.rs b/crates/metal2vulkan-runtime/src/times.rs
 index b2841d6d4ac3aaa08d4a1d5b0697ab89fc1b9d88..61d752ad83a19ae20f8b30df5b98e22a6d828351 100644
 --- a/crates/metal2vulkan-runtime/src/times.rs

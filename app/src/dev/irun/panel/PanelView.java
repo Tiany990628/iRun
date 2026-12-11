@@ -60,12 +60,6 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     private volatile float pixelScale;  // this screen's pixels for one of the panel's
     private Runnable onLayout;
     private final android.graphics.Path outline = new android.graphics.Path();  // guarded by lock
-    /**
-     * A watch seen from an angle (WatchCase turns it): the picture is drawn through this, and a
-     * touch comes back through its inverse. Guarded by lock; `posed` false: seen from the front.
-     */
-    private final android.graphics.Matrix pose = new android.graphics.Matrix(), poseBack = new android.graphics.Matrix();
-    private boolean posed, away;  // away: its back is to the eye, and nothing of it shows
     private static final int MAX_FINGERS = 5;
     /** How near the top or bottom edge, in mm of this screen's glass, a finger comes down to be taken for one coming in over it. */
     private static final float RIM_MM = 5f;
@@ -109,18 +103,8 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     private final Paint bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int[] pointerOfFinger = new int[MAX_FINGERS];
-    /** Where each finger last was on the panel (0 to 1 each way), for a cancel that no event brings. */
-    private final float[] fingerX = new float[MAX_FINGERS], fingerY = new float[MAX_FINGERS];
-    /**
-     * The GPU layer's count of frames when this boot began (clearFailure): a frame since then is
-     * this boot's own, and the layer shows the panel. The count is the process's and never goes
-     * back, so a boot whose window server draws on the processor is not taken for the one before.
-     */
-    private static volatile long layerFramesAtBoot;
     private boolean waking;            // main thread: the touch under way is the side button
     private volatile String status = "", statusDetail = "";  // none for an ordinary boot
-    private volatile boolean failed;  // the boot ended: the word and its reason are the screen, and the layer is hidden
-    private final Object drawLock = new Object();  // one drawing at a time: the link's thread, the main one, a boot's
     private PanelLink link;
 
     private final BootAnimation animation;
@@ -152,23 +136,6 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     void setStatus(String line, String detail) {
         status = line;
         statusDetail = detail;
-        draw();
-    }
-
-    /** The boot ended before the Home Screen: the reason takes the screen, frames or not. */
-    void showFailure(String line, String detail) {
-        status = line;
-        statusDetail = detail;
-        failed = true;  // the layer stays the guest's: failed hides it in draw and placeLayer
-        draw();
-    }
-
-    /** A new boot: the failure the last one ended with goes. */
-    void clearFailure() {
-        layerFramesAtBoot = DisplayLink.frames();
-        failed = false;
-        status = "";
-        statusDetail = "";
         draw();
     }
 
@@ -284,50 +251,6 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         if (told != null) post(told);
     }
 
-    /**
-     * How the panel is seen (null: from the front), as WatchCase sees its case; `away` where
-     * the watch has its back to the eye (or its edge): nothing of the panel shows then, and
-     * no touch reaches it.
-     */
-    void pose(android.graphics.Matrix m, boolean away) {
-        boolean hidden;
-        synchronized (lock) {
-            boolean was = this.away;
-            posed = m != null && m.invert(poseBack);
-            if (posed) pose.set(m);
-            this.away = away || (m != null && !posed);
-            hidden = this.away && !was;
-        }
-        if (hidden) cancelTouches();  // no later event of theirs reaches iOS: they end here
-        draw();
-    }
-
-    /**
-     * Whether the panel can be seen from an angle: what the link brings is drawn here and can;
-     * the GPU's layer is the system's, which lays it flat. A layer that starts to show after
-     * the watch was turned lies flat at once all the same: draw and onTouchEvent ask this for
-     * themselves, and WatchCase, which looks again while it is turned, straightens its case.
-     */
-    boolean canPose() {
-        return DisplayLink.frames() == layerFramesAtBoot;
-    }
-
-    /** Every touch iOS has of this view ends, cancelled where it last was; the side button held by one, too. */
-    private void cancelTouches() {
-        if (link == null) return;
-        long now = SystemClock.uptimeMillis() * 1000000L;  // the clock of a touch's own time
-        for (int f = 0; f < MAX_FINGERS; f++) {
-            if (pointerOfFinger[f] < 0) continue;  // free, or the back gesture's own
-            link.touch(now, f, PanelLink.CANCEL, fingerX[f], fingerY[f]);
-            pointerOfFinger[f] = -1;
-        }
-        if (waking) {
-            waking = false;
-            refreshGestureExclusion();
-            link.key(PanelLink.USAGE_POWER, false);
-        }
-    }
-
     /** The panel's rectangle in this view, and how many of this screen's pixels one of its own is. */
     void screen(RectF out) {
         synchronized (lock) { out.set(screen); }
@@ -353,77 +276,34 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
             h = Math.round(screen.height());
             alpha = shown(SystemClock.uptimeMillis());
         }
-        // A failure keeps the layer hidden here too: a relayout or a power update must not
-        // bring it back over the reason.
-        DisplayLink.alpha(this, failed ? 0 : alpha);
+        DisplayLink.alpha(this, alpha);
         DisplayLink.panel(this, l, t, w, h, panelOn);
     }
 
     private void draw() {
-        synchronized (drawLock) {  // the link's thread, the main one and a boot's all draw
-            float alpha;
-            synchronized (lock) {
-                if (!surfaceReady) return;
-                Canvas c = getHolder().lockHardwareCanvas();
-                if (c == null) return;
-                try {
-                    c.drawColor(Color.BLACK);
-                    c.save();
-                    boolean turned = canPose();  // under the GPU's layer the panel lies flat
-                    if (posed && turned) c.concat(pose);
-                    if (away && turned) c.clipRect(0, 0, 0, 0);
-                    else if (watch) c.clipPath(outline); else c.clipRect(screen);
-                    long now = SystemClock.uptimeMillis();
-                    float shown = iosShown(now);
-                    if (failed) {
-                        // The boot ended and the Home Screen never came: the reason is the screen,
-                        // whatever the link still sends from a panel that answers but went nowhere.
-                        drawFailure(c);
-                    } else {
-                        // The frames the link brings are under the animation, which fades off them;
-                        // the GPU's layer is over it and fades in instead (placeLayer), the animation
-                        // whole under it.
-                        if (frame != null && panelOn && shown > 0) c.drawBitmap(frame, null, screen, bitmapPaint);
-                        if (splashStart != 0) drawSplash(c, splashTime(now), frame != null ? 1 - shown : 1);
-                    }
-                    c.restore();
-                } finally {
-                    getHolder().unlockCanvasAndPost(c);
-                }
-                alpha = shown(SystemClock.uptimeMillis());
+        float alpha;
+        synchronized (lock) {
+            if (!surfaceReady) return;
+            Canvas c = getHolder().lockHardwareCanvas();
+            if (c == null) return;
+            try {
+                c.drawColor(Color.BLACK);
+                c.save();
+                if (watch) c.clipPath(outline); else c.clipRect(screen);
+                long now = SystemClock.uptimeMillis();
+                float shown = iosShown(now);
+                // The frames the link brings are under the animation, which fades off them; the
+                // GPU's layer is over it and fades in instead (placeLayer), the animation whole under it.
+                if (frame != null && panelOn && shown > 0) c.drawBitmap(frame, null, screen, bitmapPaint);
+                if (splashStart != 0) drawSplash(c, splashTime(now), frame != null ? 1 - shown : 1);
+                c.restore();
+            } finally {
+                getHolder().unlockCanvasAndPost(c);
             }
-            // A failure shows nothing of the GPU's own layer, whatever the link says it has
-            // ready: the reason is the screen.
-            DisplayLink.alpha(this, failed ? 0 : alpha);
-            refreshGestureExclusion();
+            alpha = shown(SystemClock.uptimeMillis());
         }
-    }
-
-    /**
-     * The boot ended before the Home Screen: what failed, and the log's word on it, where the
-     * picture would be. The link can still answer (a panel that never reached SpringBoard):
-     * frames do not take this away.
-     */
-    private void drawFailure(Canvas c) {
-        textPaint.setAlpha(230);
-        textPaint.setTextAlign(Paint.Align.CENTER);
-        textPaint.setTextSize(screen.width() * 0.045f);
-        c.drawText(status, screen.centerX(), screen.centerY() - screen.width() * 0.03f, textPaint);
-        textPaint.setTextSize(screen.width() * 0.03f);
-        float room = screen.width() * 0.92f;
-        String said = statusDetail;  // one read: a boot's word can land meanwhile
-        android.text.TextPaint line = new android.text.TextPaint(textPaint);
-        line.setTextAlign(Paint.Align.LEFT);
-        android.text.StaticLayout detail = android.text.StaticLayout.Builder
-                .obtain(said, 0, said.length(), line, (int) room)
-                .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER)
-                .setMaxLines(3)
-                .setEllipsize(android.text.TextUtils.TruncateAt.END)
-                .build();
-        c.save();
-        c.translate(screen.centerX() - room / 2, screen.centerY());
-        detail.draw(c);
-        c.restore();
+        DisplayLink.alpha(this, alpha);
+        refreshGestureExclusion();
     }
 
     /** Keeps the picture moving while the animation tells its story or fades, or may soon start. */
@@ -500,23 +380,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
             textPaint.setTextSize(screen.width() * 0.045f);
             c.drawText(status, screen.centerX(), y, textPaint);
             textPaint.setTextSize(screen.width() * 0.03f);
-            // The detail is a line of the log: a boot's failure can be longer than the panel is
-            // wide, and its start - the process and its signal - is what is looked for. Two
-            // lines, the second cut short, rather than one that loses both ends.
-            float room = screen.width() * 0.92f;
-            String said = statusDetail;  // one read: a boot's word can land meanwhile
-            android.text.TextPaint line = new android.text.TextPaint(textPaint);
-            line.setTextAlign(Paint.Align.LEFT);
-            android.text.StaticLayout detail = android.text.StaticLayout.Builder
-                    .obtain(said, 0, said.length(), line, (int) room)
-                    .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER)
-                    .setMaxLines(2)
-                    .setEllipsize(android.text.TextUtils.TruncateAt.END)
-                    .build();
-            c.save();
-            c.translate(screen.centerX() - room / 2, y + screen.width() * 0.07f - line.getTextSize());
-            detail.draw(c);
-            c.restore();
+            c.drawText(statusDetail, screen.centerX(), y + screen.width() * 0.07f, textPaint);
         }
         c.restoreToCount(saved);
     }
@@ -662,9 +526,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
             x = (px - screen.left) / screen.width();
             y = (py - screen.top) / screen.height();
         }
-        fingerX[finger] = Math.max(0f, Math.min(1f, x));
-        fingerY[finger] = Math.max(0f, Math.min(1f, y));
-        link.touch(nanos, finger, phase, fingerX[finger], fingerY[finger]);
+        link.touch(nanos, finger, phase, Math.max(0f, Math.min(1f, x)), Math.max(0f, Math.min(1f, y)));
     }
 
     // ---- Android's back ----
@@ -761,24 +623,6 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        android.graphics.Matrix back = null;
-        if (canPose()) {  // the GPU's layer lies flat, whatever the pose was when it came
-            synchronized (lock) {
-                if (away) return true;
-                if (posed) back = new android.graphics.Matrix(poseBack);
-            }
-        }
-        if (back == null) return touch(e);
-        MotionEvent on = MotionEvent.obtain(e);  // where the finger is on the panel as it is turned
-        on.transform(back);
-        try {
-            return touch(on);
-        } finally {
-            on.recycle();
-        }
-    }
-
-    private boolean touch(MotionEvent e) {
         if (link == null) return false;
         int action = e.getActionMasked();
         synchronized (lock) {

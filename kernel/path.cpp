@@ -2,7 +2,6 @@
 
 #include "path.h"
 
-#include <cstdio>
 #include <cstdlib>
 
 #include <cstring>
