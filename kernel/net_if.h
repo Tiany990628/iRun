@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The guest's network interfaces, synthesised in ikernel: lo0 and en0
-// (currently disabled — see list() below; it returns no interfaces).
+// The guest's network interfaces, synthesised in ikernel: lo0 and en0.
 //
 // The names, indexes, flags and MTUs match what NECP COPY_INTERFACE
 // (kernel/bsd_net.cpp) already reports for the same interfaces, so the three
@@ -54,17 +53,45 @@ struct Iface {
 // Fills out with lo0 and en0 (up to max entries) and returns how many.
 // The host lookup runs on every call: interfaces come and go, and the call
 // is rare (an app enumerating interfaces, not a hot path).
-//
-// DISABLED (0.3.4): the lo0/en0 data crashes configd at boot — configd
-// SIGSEGVs (NULL+4 at 0x10002881c) three times, then SpringBoard and InputUI
-// trap and launchd aborts, leaving the phone stuck at the Apple logo
-// (logs irun-logs-20261211-103101). Returning no interfaces restores the
-// 0.3.2 behaviour, which boots. Re-enable only once the bad field is
-// identified (prime suspects: en0's flags lack IFF_UP/IFF_RUNNING, or en0
-// has no MAC when the host picks a non-Ethernet interface).
 inline int list(Iface* out, int max) {
-  (void)out;
-  (void)max;
-  return 0;
+  Iface lo{"lo0", kLoIndex, kFlagUp | kFlagLoopback | kFlagRunning, kLoMtu,
+           htonl(INADDR_LOOPBACK), htonl(0xff000000), true, {}, false};
+  Iface en{"en0", kEnIndex, kEnFlags, kEnMtu, 0, 0, false, {}, false};
+  ifaddrs* addrs = nullptr;
+  if (::getifaddrs(&addrs) == 0) {
+    // en0's address: the first IPv4 address on an up, non-loopback host
+    // interface, with that interface's netmask.
+    const char* chosen = nullptr;
+    for (ifaddrs* i = addrs; i; i = i->ifa_next) {
+      if (!i->ifa_addr || i->ifa_addr->sa_family != AF_INET) continue;
+      if ((i->ifa_flags & IFF_UP) == 0 || (i->ifa_flags & IFF_LOOPBACK)) continue;
+      auto* sin = reinterpret_cast<sockaddr_in*>(i->ifa_addr);
+      auto* mask = reinterpret_cast<sockaddr_in*>(i->ifa_netmask);
+      en.addr = sin->sin_addr.s_addr;
+      en.netmask = mask ? mask->sin_addr.s_addr : htonl(0xffffff00);
+      en.has_addr = true;
+      chosen = i->ifa_name;
+      break;
+    }
+    // And that interface's link-layer address, for en0's sockaddr_dl.
+    if (chosen) {
+      for (ifaddrs* i = addrs; i; i = i->ifa_next) {
+        if (!i->ifa_addr || i->ifa_addr->sa_family != AF_PACKET) continue;
+        if (strcmp(i->ifa_name, chosen) != 0) continue;
+        auto* ll = reinterpret_cast<sockaddr_ll*>(i->ifa_addr);
+        if (ll->sll_halen == 6) {
+          memcpy(en.mac, ll->sll_addr, 6);
+          en.has_mac = true;
+        }
+        break;
+      }
+    }
+    ::freeifaddrs(addrs);
+  }
+  int n = 0;
+  if (max > n) out[n++] = lo;
+  if (max > n) out[n++] = en;
+  return n;
 }
+
 }  // namespace irun::trap::netif
