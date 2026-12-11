@@ -26,6 +26,7 @@ public final class MainActivity extends Activity {
     private AudioLink sound;
     private AudioRecordLink mic;
     private boolean started;
+    private CameraLink camera;
     private PanelView panel;
     private HomeReady homeReady;
     @Override
@@ -331,6 +332,15 @@ public final class MainActivity extends Activity {
             mic = new AudioRecordLink();
             mic.start();
         }
+        try { camera = new CameraLink(this); }
+        catch (java.io.IOException e) { android.util.Log.w("iRunCamera", "Cannot serve camera", e); }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(request, permissions, results);
+        if (request == CameraLink.REQUEST && camera != null)
+            camera.permissionResult(results.length != 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED);
     }
 
     @Override
@@ -340,6 +350,7 @@ public final class MainActivity extends Activity {
             mic.stop();
             mic = null;
         }
+        if (camera != null) { camera.close(); camera = null; }
         sound.stop();
         link.stop();
         homeReady.stop();
