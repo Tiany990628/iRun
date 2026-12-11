@@ -12,6 +12,7 @@
 #include "darwin.h"
 #include "log.h"
 #include "memobj.h"
+#include "net_if.h"
 #include "proc.h"
 #include "trap.h"
 #include "vm.h"
@@ -301,6 +302,106 @@ Sys kern_proc_pid(int32_t pid, uint64_t oldp, uint64_t oldlenp) {
   return Sys::ok();
 }
 
+// NET_RT_IFLIST / NET_RT_IFLIST2 (CTL_NET, PF_ROUTE, 0, 3/6): the interface
+// list getifaddrs() and if_nameindex() read. Layouts follow Darwin's public
+// net/route.h and net/if.h as used by the Darwin 27.2 guest: if_msghdr is
+// 104 bytes (if_data at 16), if_msghdr2 176 (if_data64 at 32), RTM_IFINFO 14,
+// RTM_IFINFO2 18, RTM_VERSION 5. Each record is its header followed by the
+// sockaddrs its ifm_addrs names, in RTAX order (netmask, link, address,
+// broadcast); every piece is a multiple of 4 bytes, so no padding is needed.
+void put_sin(uint8_t* dst, uint32_t addr) {
+  memset(dst, 0, 16);
+  dst[0] = 16;  // sin_len
+  dst[1] = 2;   // AF_INET
+  memcpy(dst + 4, &addr, 4);
+}
+
+Sys rt_iflist(bool v2, int only_index, uint64_t oldp, uint64_t oldlenp, uint64_t newp) {
+  if (newp) return Sys::fail(d::EINVAL_);  // the route list is read-only
+  if (!oldlenp) return oldp ? Sys::fail(d::EFAULT_) : Sys::ok();
+  netif::Iface ifs[2];
+  int n = netif::list(ifs, 2);
+  uint8_t out[1024];
+  size_t len = 0;
+  for (int i = 0; i < n; ++i) {
+    const netif::Iface& f = ifs[i];
+    if (only_index && f.index != static_cast<uint32_t>(only_index)) continue;
+    const uint8_t type = f.index == 1 ? 24 : 6;  // IFT_LOOP / IFT_ETHER
+    const size_t name_len = strlen(f.name);
+    // sockaddr_dl (RTA_IFP): the name, then the link-layer address.
+    uint8_t dl[20] = {};
+    dl[0] = 20;  // sdl_len
+    dl[1] = 18;  // AF_LINK
+    uint16_t idx = static_cast<uint16_t>(f.index);
+    memcpy(dl + 2, &idx, 2);
+    dl[4] = type;  // sdl_type
+    dl[5] = static_cast<uint8_t>(name_len);  // sdl_nlen
+    dl[6] = f.has_mac ? 6 : 0;  // sdl_alen
+    memcpy(dl + 8, f.name, name_len);
+    if (f.has_mac) memcpy(dl + 8 + name_len, f.mac, 6);
+    uint8_t sin[16], mask[16], brd[16];
+    if (f.has_addr) {
+      put_sin(sin, f.addr);
+      put_sin(mask, f.netmask);
+      if (f.index != 1) put_sin(brd, f.addr | ~f.netmask);
+    }
+    uint32_t addrs = 0x10;  // RTA_IFP
+    if (f.has_addr) addrs |= 0x20 | 0x4;  // RTA_IFA | RTA_NETMASK
+    if (f.has_addr && f.index != 1) addrs |= 0x80;  // RTA_BRD, not loopback
+    const size_t hdr_len = v2 ? 176 : 104;
+    size_t rec = hdr_len + 20;  // header + sockaddr_dl
+    if (f.has_addr) rec += 16 + 16 + (f.index != 1 ? 16 : 0);
+    uint8_t hdr[176] = {};
+    hdr[2] = 5;  // RTM_VERSION
+    hdr[3] = v2 ? 18 : 14;  // RTM_IFINFO2 / RTM_IFINFO
+    memcpy(hdr + 4, &addrs, 4);
+    memcpy(hdr + 8, &f.flags, 4);
+    memcpy(hdr + 12, &idx, 2);
+    if (v2) {
+      hdr[32] = type;  // if_data64.ifi_type
+      hdr[35] = f.has_mac ? 6 : 0;  // ifi_addrlen
+      hdr[36] = f.index == 1 ? 0 : 14;  // ifi_hdrlen
+      memcpy(hdr + 40, &f.mtu, 4);  // ifi_mtu
+    } else {
+      hdr[16] = type;  // if_data.ifi_type
+      hdr[19] = f.has_mac ? 6 : 0;  // ifi_addrlen
+      hdr[20] = f.index == 1 ? 0 : 14;  // ifi_hdrlen
+      memcpy(hdr + 24, &f.mtu, 4);  // ifi_mtu
+    }
+    uint16_t msglen = static_cast<uint16_t>(rec);
+    memcpy(hdr, &msglen, 2);
+    memcpy(out + len, hdr, hdr_len);
+    len += hdr_len;
+    if (f.has_addr) {  // RTAX order: netmask, link, address, broadcast
+      memcpy(out + len, mask, 16);
+      len += 16;
+    }
+    memcpy(out + len, dl, 20);
+    len += 20;
+    if (f.has_addr) {
+      memcpy(out + len, sin, 16);
+      len += 16;
+      if (f.index != 1) {
+        memcpy(out + len, brd, 16);
+        len += 16;
+      }
+    }
+  }
+  uint64_t cap = 0;
+  if (!copy_in(&cap, oldlenp, 8)) return Sys::fail(d::EFAULT_);
+  if (!oldp) {
+    uint64_t l = len;
+    if (!copy_out(oldlenp, &l, 8)) return Sys::fail(d::EFAULT_);
+    return Sys::ok();
+  }
+  size_t w = cap < len ? cap : len;
+  if (w && !copy_out(oldp, out, w)) return Sys::fail(d::EFAULT_);
+  uint64_t l = len;
+  if (!copy_out(oldlenp, &l, 8)) return Sys::fail(d::EFAULT_);
+  if (cap < len) return Sys::fail(d::ENOMEM_);
+  return Sys::ok();
+}
+
 }  // namespace
 
 // sysctl(int* name, u_int namelen, void* oldp, size_t* oldlenp, void* newp, size_t newlen)
@@ -366,6 +467,17 @@ Sys sysctl(Ctx&, const uint64_t* a) {
   }
   const Entry* e = by_oid(name, n);
   if (!e) {
+    if (n >= 4 && name[0] == 4 && name[1] == 17 && name[2] == 0) {
+      // CTL_NET, PF_ROUTE: NET_RT_IFLIST(3)/IFLIST2(6), either as
+      // {4, 17, 0, 3} or getifaddrs' {4, 17, 0, 0, 6, 0} (index, or 0 for all).
+      int type = -1, only = 0;
+      if (n == 4) type = name[3];
+      else if (n >= 5) {
+        type = name[4];
+        if (n >= 6) only = name[5];
+      }
+      if (type == 3 || type == 6) return rt_iflist(type == 6, only, a[2], a[3], a[4]);
+    }
     if (n == 4 && name[0] == 1 && name[1] == 14 && name[2] == 1)  // KERN_PROC, KERN_PROC_PID
       return kern_proc_pid(name[3], a[2], a[3]);
     if (n >= 2 && name[0] == 1 && name[1] == 14) {  // KERN_PROC: no process list yet
@@ -385,6 +497,10 @@ Sys sysctlbyname(Ctx&, const uint64_t* a) {
   if (!g_boottime.sec) g_boottime.sec = time(nullptr) - 60;
   const char* nm = reinterpret_cast<const char*>(a[0]);
   if (a[1] == sizeof(kResolve4Name) - 1 && !memcmp(nm, kResolve4Name, a[1])) return resolve4(a);
+  if (a[1] == 21 && !memcmp(nm, "net.route.0.0.iflist2", 21))
+    return rt_iflist(true, 0, a[2], a[3], a[4]);
+  if (a[1] == 20 && !memcmp(nm, "net.route.0.0.iflist", 20))
+    return rt_iflist(false, 0, a[2], a[3], a[4]);
   const Entry* e = by_name(nm, a[1]);
   if (!e) {
     Dyn* dv = dyn_find(nm, a[1]);
