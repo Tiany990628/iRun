@@ -38,8 +38,11 @@
     <string name="gpu_body">iOS 儘量用這臺裝置的 GPU 繪製。沒有 GPU 時 iOS 用處理器繪製：能用，但很慢。</string>
     <string name="gpu_checking">正在檢測 GPU…</string>
     <string name="gpu_ok">GPU 可以為 iOS 繪製。</string>
+    <string name="gpu_apps">GPU 可以繪製手錶的錶盤和應用；畫面由處理器合成。</string>
     <string name="gpu_no_host">這個版本的 App 不帶 GPU 支援：iOS 將用處理器繪製。</string>
     <string name="gpu_refused">GPU 無法為 iOS 繪製：iOS 將用處理器繪製（較慢）。</string>
+    <string name="gpu_detail_missing">沒有記錄 GPU 檢測的詳情。</string>
+    <string name="gpu_copy">複製</string>
 
     <string name="background_title">後臺運行</string>
     <string name="background_body">iOS 由幾百個進程組成。Android 會結束一個 App 超過 32 個的子進程（“幽靈進程”限制），除非解除這個限制，否則 iOS 會被結束。</string>
