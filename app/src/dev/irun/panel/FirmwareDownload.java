@@ -33,8 +33,8 @@ import java.util.zip.Inflater;
  * renamed NAME. Run by DownloadService; the guide shows `status`.
  *
  * The download is chunked and parallel: what is left of a member is split into 64 MB
- * chunks fetched on sixteen connections at once (Apple's CDN throttles each
- * connection and the total, so more connections reach its cap sooner). A chunk lives in NAME.part.chunk&lt;offset&gt; until every chunk is there,
+ * chunks fetched on four connections at once (one connection alone is ~1 MB/s from
+ * Apple's CDN). A chunk lives in NAME.part.chunk&lt;offset&gt; until every chunk is there,
  * then they are appended to NAME.part in order. NAME.part is always a valid prefix of
  * the member, so a .part written by the older single-connection build resumes exactly,
  * and a chunk whose offset no longer lines up with the prefix is dropped and fetched
@@ -64,7 +64,7 @@ final class FirmwareDownload {
 
     /** A member is fetched in chunks of this size, on this many connections at once. */
     private static final long CHUNK = 64L << 20;
-    private static final int WORKERS = 16;
+    private static final int WORKERS = 4;
 
     private final Context context;
     private final Device device;  // whose firmware this downloads
