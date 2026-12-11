@@ -7,7 +7,7 @@
 # is); where ikernel means to differ, tests/abi/deviations.txt says so and why.
 # Needs scripts/build-guest.sh to have run (and scripts/build.sh, to run under ikernel).
 #   scripts/test-abi.sh [test...]          under ikernel (scripts/run.sh: ANDROID_SERIAL,
-#                                          IDROID_TARGET), against the kept records
+#                                          IRUN_TARGET), against the kept records
 #   scripts/test-abi.sh xnu [test...]      on this Mac's XNU, against the kept records: what
 #                                          says they still hold (another macOS may differ)
 #   scripts/test-abi.sh record [test...]   on this Mac's XNU, writing the kept records

@@ -936,7 +936,7 @@ index 9ea16b9d2fb80b856049b9919a3f3d7295e0eb3b..c17208ae305a316910c6a6e8caaa7cab
      let dir = std::env::var_os("RVG_METALLIB_DIR");
 -    if !cfg!(target_os = "macos") {
 -        let dir = dir.map_or_else(|| manifest.join(COMMITTED), PathBuf::from);
-+    // iDroid: a Mac without Apple's Metal compiler takes the committed metallibs as any other host
++    // iRun: a Mac without Apple's Metal compiler takes the committed metallibs as any other host
 +    // does, whose record `copy_checked` holds to these sources, and `RVG_COMMITTED_METALLIBS` asks
 +    // for them by hand on a Mac that has one. An export is a build of Apple's compiler for the
 +    // record's sake, so neither answers it: the exporter would otherwise report success with
