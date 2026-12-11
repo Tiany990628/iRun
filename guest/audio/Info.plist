@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleExecutable</key>
-	<string>iRunAudio</string>
+	<string>iDroidAudio</string>
 	<key>CFBundleIdentifier</key>
-	<string>dev.irun.audio</string>
+	<string>dev.idroid.audio</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>iRunAudio</string>
+	<string>iDroidAudio</string>
 	<key>CFBundlePackageType</key>
 	<string>BNDL</string>
 	<key>CFBundleShortVersionString</key>
@@ -25,7 +25,7 @@
 	<key>CFPlugInFactories</key>
 	<dict>
 		<key>85E2A3A9-70C7-4A5D-BB2F-389FAA5666B6</key>
-		<string>IRunAudio_Create</string>
+		<string>IDroidAudio_Create</string>
 	</dict>
 	<key>CFPlugInTypes</key>
 	<dict>

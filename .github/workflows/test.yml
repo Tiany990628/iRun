@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # Runs what needs neither a device nor the firmware, on every pull request: fwprep's own
-# tests, and ikernel's host-side tests on an arm64 Linux runner (IRUN_TARGET=local,
+# tests, and ikernel's host-side tests on an arm64 Linux runner (IDROID_TARGET=local,
 # scripts/device.sh: ikernel needs nothing of Android's but the kernel).
 #
 # The NDK has no arm64 Linux build, so ikernel and the tests are built on x86-64 and carried
@@ -85,13 +85,13 @@ jobs:
           echo "base: $(git log -1 --format='%h %s' "$BASE")"
           git worktree add -q --detach "$RUNNER_TEMP/base" "$BASE"
           "$RUNNER_TEMP/base/scripts/build.sh"
-          cp "$RUNNER_TEMP/base/build/android/irun-kernel" build/android/irun-kernel-base
+          cp "$RUNNER_TEMP/base/build/android/ikernel" build/android/ikernel-base
       - uses: actions/upload-artifact@v7
         with:
           name: android-arm64
           path: |
-            build/android/irun-kernel
-            build/android/irun-kernel-base
+            build/android/ikernel
+            build/android/ikernel-base
             build/host/locktest
           if-no-files-found: error
 
@@ -115,7 +115,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     env:
-      IRUN_TARGET: local
+      IDROID_TARGET: local
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -128,18 +128,18 @@ jobs:
           getconf PAGESIZE
           grep -m1 -E '^Features' /proc/cpuinfo
           grep -m1 -E '^CPU part' /proc/cpuinfo
-          file build/android/irun-kernel build/host/locktest || true
+          file build/android/ikernel build/host/locktest || true
       - name: Host tests
         run: |
           scripts/test-host.sh 2>&1 | tee locktest.log
           grep -q '^done$' locktest.log
       - name: Probe ikernel on an empty root
         run: |
-          chmod 755 build/android/irun-kernel
+          chmod 755 build/android/ikernel
           mkdir -p work/local/root
           set +e
-          build/android/irun-kernel; echo "no arguments: exit $?"
-          build/android/irun-kernel --root work/local/root --panel-port 0 --log load,missing /usr/local/bin/hello
+          build/android/ikernel; echo "no arguments: exit $?"
+          build/android/ikernel --root work/local/root --panel-port 0 --log load,missing /usr/local/bin/hello
           echo "empty root: exit $?"
           sudo dmesg 2>/dev/null | tail -5
           exit 0
@@ -171,8 +171,8 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
     env:
-      IRUN_TARGET: local
-      IRUN_LOCAL_DIR: ${{ github.workspace }}/work/local
+      IDROID_TARGET: local
+      IDROID_LOCAL_DIR: ${{ github.workspace }}/work/local
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -191,25 +191,25 @@ jobs:
         run: |
           # The IPSW (11.4 GB) and the root made of it (22 GB) are there together.
           df -h /
-          mkdir -p "$IRUN_LOCAL_DIR"
-          [ "$(df --output=avail -BG "$IRUN_LOCAL_DIR" | tail -1 | tr -dc 0-9)" -ge 40 ]
+          mkdir -p "$IDROID_LOCAL_DIR"
+          [ "$(df --output=avail -BG "$IDROID_LOCAL_DIR" | tail -1 | tr -dc 0-9)" -ge 40 ]
       - name: fwprep
         run: |
-          chmod 755 build/android/irun-kernel build/android/irun-kernel-base build/host/locktest build/guest/*
+          chmod 755 build/android/ikernel build/android/ikernel-base build/host/locktest build/guest/*
           scripts/build-fwprep.sh host
       - name: IPSW
         run: |
-          time curl -fsSL --retry 5 --retry-all-errors -C - -o "$IRUN_LOCAL_DIR/fw.ipsw" "$IPSW_URL"
-          ls -l "$IRUN_LOCAL_DIR/fw.ipsw"
+          time curl -fsSL --retry 5 --retry-all-errors -C - -o "$IDROID_LOCAL_DIR/fw.ipsw" "$IPSW_URL"
+          ls -l "$IDROID_LOCAL_DIR/fw.ipsw"
       - name: Install the firmware
         run: |
           # fwprep prints a line of progress per file: only its steps and its end are shown.
           set -o pipefail
-          time build/host/fwprep install -local-ipsw -firmware "$IRUN_LOCAL_DIR/firmware" \
-            -root "$IRUN_LOCAL_DIR/root" -irun-kernel "$PWD/build/android/irun-kernel" \
-            < "$IRUN_LOCAL_DIR/fw.ipsw" 2>&1 | grep -v '^progress ' | tail -60
-          rm -f "$IRUN_LOCAL_DIR/fw.ipsw"
-          du -sh "$IRUN_LOCAL_DIR/root"; df -h "$IRUN_LOCAL_DIR"
+          time build/host/fwprep install -local-ipsw -firmware "$IDROID_LOCAL_DIR/firmware" \
+            -root "$IDROID_LOCAL_DIR/root" -ikernel "$PWD/build/android/ikernel" \
+            < "$IDROID_LOCAL_DIR/fw.ipsw" 2>&1 | grep -v '^progress ' | tail -60
+          rm -f "$IDROID_LOCAL_DIR/fw.ipsw"
+          du -sh "$IDROID_LOCAL_DIR/root"; df -h "$IDROID_LOCAL_DIR"
       - name: Guest tests
         run: |
           scripts/run.sh /usr/local/bin/hello 2>&1 | tail -20 || true
@@ -218,5 +218,5 @@ jobs:
         run: scripts/test-abi.sh
       - name: Basic operations, base against head
         run: |
-          scripts/bench-compare.py --summary "$GITHUB_STEP_SUMMARY" "$IRUN_LOCAL_DIR/root" \
-            build/android/irun-kernel-base build/android/irun-kernel
+          scripts/bench-compare.py --summary "$GITHUB_STEP_SUMMARY" "$IDROID_LOCAL_DIR/root" \
+            build/android/ikernel-base build/android/ikernel

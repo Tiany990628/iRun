@@ -1,27 +1,27 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Development boot with hardware rendering: iOS from /data/local/tmp/irun as adb's shell
+# Development boot with hardware rendering: iOS from /data/local/tmp/idroid as adb's shell
 # user, as scripts/boot.sh boots it, with the GPU's host (gpu-host, build/gpu) beside it.
 #   scripts/boot-gpu.sh [ikernel options]       the system with --gpu on gpu-host's socket
 #   scripts/boot-gpu.sh --sw [ikernel options]  the same boot with no GPU (software rendering)
 #   scripts/boot-gpu.sh stop
 # The device (ANDROID_SERIAL) is set up as for scripts/boot.sh: the root file system, the
 # registry, the Data volume and the speaker's driver are what that script left there.
-# Logs on the device: /data/local/tmp/irun/boot.log, /data/local/tmp/irun-gpu/host.log.
+# Logs on the device: /data/local/tmp/idroid/boot.log, /data/local/tmp/idroid-gpu/host.log.
 # The screen: the app, in front (its package carries the relay the frames go through), or
 # scripts/panel.sh.
 #   HOST_FLAGS  gpu-host's options (-v; --trace for a line per command buffer)
-#   HOST_ENV    variables for gpu-host (REIMS_VGPU_LOG=…)     IRUN_KERNEL_ENV  for ikernel
+#   HOST_ENV    variables for gpu-host (REIMS_VGPU_LOG=…)     IKERNEL_ENV  for ikernel
 #   REFRESH     the panel's refresh rate (the screen's fastest)
 #   DISPLAY_LINK=0  frames over the panel link alone
 set -eu
 . "$(dirname "$0")/../gpu/env.sh"
 : "${ANDROID_SERIAL:?the device to boot on}"
-D=/data/local/tmp/irun
+D=/data/local/tmp/idroid
 M=$GPU_DEV
 B=$D/root/System/Library/Extensions/reims-graphics.bundle
-SOCKET=${GPU_SOCKET:-@irun-gpu}
+SOCKET=${GPU_SOCKET:-@idroid-gpu}
 TMP=$GPU_OUT/tmp
 mkdir -p "$TMP"
 adb shell "mkdir -p $M/bin $M/lib $M/tmp"
@@ -77,12 +77,12 @@ if [ -n "$GPU" ] && [ "${DISPLAY_LINK:-1}" != 0 ] && adb shell pm path dev.irun.
     cat > "$TMP/relay.sh" <<'RELAY'
 P=$(pm path dev.irun.panel | sed -n 's/^package://p' | head -1)
 [ -n "$P" ] || exit 4
-exec run-as dev.irun.panel "${P%/base.apk}/lib/arm64/libirunrelay.so" "$1"
+exec run-as dev.irun.panel "${P%/base.apk}/lib/arm64/libidroidrelay.so" "$1"
 RELAY
     adb push -q "$TMP/relay.sh" $M/relay.sh
     DLINK="--display 'sh $M/relay.sh'"
 fi
-adb push -q "$REPO/build/android/irun-kernel" $D/irun-kernel
+adb push -q "$REPO/build/android/ikernel" $D/ikernel
 if [ -n "$GPU" ]; then
     adb shell "mkdir -p $B/_CodeSignature"
     adb push -q "$GPU_OUT/host/bin/gpu-host" "$GPU_OUT/host/bin/reims-vgpu-compile" $M/bin/
@@ -94,5 +94,5 @@ if [ -n "$GPU" ]; then
       i=0; until grep -q 'listening on' host.log 2>/dev/null || [ \$i -ge 100 ]; do sleep 0.1; i=\$((i+1)); done; \
       grep -q 'listening on' host.log || { echo 'the host did not start'; cat host.log; exit 1; }"
 fi
-adb shell "cd $D && (${IRUN_KERNEL_ENV:-} setsid ./irun-kernel --root root $GPU $* /sbin/launchd > boot.log 2>&1 < /dev/null &)"
+adb shell "cd $D && (${IKERNEL_ENV:-} setsid ./ikernel --root root $GPU $* /sbin/launchd > boot.log 2>&1 < /dev/null &)"
 echo "booting ${GPU:+with the GPU}"

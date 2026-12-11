@@ -9,8 +9,6 @@
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <!-- The panel link is a TCP socket on the loopback interface. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- The microphone: what the phone's microphone hears (AudioRecordLink). -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- The first-run guide: the firmware's download (DownloadService) and the checks. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -20,7 +18,6 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <application
-        android:name=".IrunApp"
         android:label="iRun"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
@@ -63,15 +60,13 @@
             android:name=".DownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
-        <!-- Files shared to iRun or opened with it: an IPA is installed in iOS (Installer),
-             any other file is sent to iOS's Files (FileTransfer). The share target takes
-             any type; "open with" stays IPA-only, so iRun does not clutter every Open With
-             menu. File managers give IPA files whatever type they like; the activity looks
-             at the name (Installer at the contents). -->
+        <!-- IPA files shared to iRun or opened with it: installed in iOS (Installer).
+             File managers give IPA files whatever type they like; these are the ones seen,
+             and the activity looks at the name (Installer at the contents). -->
         <activity
             android:name=".InstallActivity"
             android:exported="true"
-            android:label="@string/share_target"
+            android:label="@string/ipa_target"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:taskAffinity=""
             android:excludeFromRecents="true"
@@ -80,7 +75,12 @@
                 <action android:name="android.intent.action.SEND" />
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="*/*" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+                <data android:mimeType="application/x-ios-app" />
+                <data android:mimeType="application/x-itunes-ipa" />
+                <data android:mimeType="application/vnd.iphone" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

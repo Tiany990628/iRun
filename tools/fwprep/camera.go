@@ -41,7 +41,7 @@ func cameraCmd(args []string) error {
 	}
 	root := args[0]
 	path := filepath.Join(root, cameraProfile)
-	original := path + ".irun-original"
+	original := path + ".idroid-original"
 	source, err := os.ReadFile(original)
 	if os.IsNotExist(err) {
 		source, err = os.ReadFile(path)
@@ -131,7 +131,7 @@ func configureCameraProfile(source []byte, lenses map[string]cameraLens) ([]byte
 				props[key] = *value
 			}
 		}
-		device["iRunLensProperties"] = props
+		device["iDroidLensProperties"] = props
 		active = append(active, device)
 	}
 	if len(active) == 0 || len(active) != len(lenses) {

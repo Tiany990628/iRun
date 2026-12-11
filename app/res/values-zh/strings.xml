@@ -3,7 +3,7 @@
     <string name="status_first_boot">正在首次启动 iOS</string>
     <string name="status_first_boot_detail">大约需要一分钟，以后启动会更快。</string>
     <string name="status_failed">iOS 没有启动</string>
-    <string name="status_failed_detail">日志在 files/irun-kernel.log</string>
+    <string name="status_failed_detail">日志在 files/ikernel.log</string>
 
     <string name="setup_step">第 %1$d 步，共 %2$d 步</string>
     <string name="next">下一步</string>
@@ -39,6 +39,7 @@
     <string name="gpu_body">iOS 尽量用这台设备的 GPU 绘制。没有 GPU 时 iOS 用处理器绘制：能用，但很慢。</string>
     <string name="gpu_checking">正在检测 GPU…</string>
     <string name="gpu_ok">GPU 可以为 iOS 绘制。</string>
+    <string name="gpu_apps">GPU 可以绘制手表的表盘和应用；屏幕由处理器合成。</string>
     <string name="gpu_no_host">这个版本的 App 不带 GPU 支持：iOS 将用处理器绘制。</string>
     <string name="gpu_refused">GPU 无法为 iOS 绘制：iOS 将用处理器绘制（较慢）。</string>
 
@@ -107,10 +108,9 @@
 
     <string name="notification_channel">固件下载</string>
     <string name="notification_title">正在下载 iOS 固件</string>
-    <!-- 安装分享给 iRun 或用它打开的 IPA 文件（InstallActivity、Installer），
-         以及把其他分享的文件传送到 iOS 的文件（FileTransfer）。 -->
-    <string name="share_target">传送到 iOS</string>
-    <string name="file_sent">已传送到 iOS：%1$s</string>
+    <!-- 安装分享给 iRun 或用它打开的 IPA 文件（InstallActivity、Installer）。 -->
+    <string name="ipa_target">安装到 iOS</string>
+    <string name="ipa_not_ipa">不是 IPA 文件：%1$s</string>
     <string name="ipa_not_zip">%1$s 不是 IPA 文件（不是 ZIP 压缩包）。</string>
     <string name="ipa_no_payload">%1$s 里没有 App（缺少 Payload 文件夹）。</string>
     <string name="ipa_no_ios">请先在 iRun 中完成 iOS 的设置。</string>
@@ -123,14 +123,6 @@
     <string name="local_cancel">取消准备</string>
     <string name="local_hint">请选择手机本地的原始 iPhone 14 IPSW。首次安装可能仍需联网获取少量 Apple 密钥数据。</string>
 
-
-    <!-- 语言（SetupActivity 的第一步，SettingsActivity）。 -->
-    <string name="language_title">语言</string>
-    <string name="language_body">选择 iRun 的安装向导和设置使用的语言。以后可以在“设置”里更改。</string>
-    <string name="language_system">跟随系统语言</string>
-    <string name="language_english">English</string>
-    <string name="language_chinese">繁體中文</string>
-    <string name="settings_language">语言</string>
 
     <!-- 设置（SettingsActivity），长按 App 图标进入。 -->
     <string name="settings_title">设置</string>
@@ -148,8 +140,6 @@
     <string name="settings_feedback_detail">在 GitHub 上提交：问题报告、提问或建议</string>
     <string name="settings_logs">分享日志</string>
     <string name="settings_logs_detail">iOS、GPU 和安装过程的日志，打包成 ZIP 文件</string>
-    <string name="settings_send_file">传送文件到 iOS</string>
-    <string name="settings_send_file_detail">选择文件，传送后会出现在 iOS 的「文件」里</string>
     <string name="logs_collecting">正在收集日志…</string>
     <string name="logs_failed">收集日志失败：%1$s</string>
     <string name="settings_about">关于</string>
@@ -164,6 +154,7 @@
     <string name="licenses_gpl">GNU 通用公共许可证</string>
     <string name="licenses_notices">各组件的许可声明</string>
     <string name="licenses_components">第三方组件</string>
+    <string name="licenses_robot">Android 机器人（Google）</string>
     <string name="licenses_missing">这个版本没有 %1$s。</string>
 
     <string name="update_title">iRun %1$s 已发布（当前 %2$s）</string>

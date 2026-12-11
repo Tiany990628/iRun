@@ -29,7 +29,6 @@
 #include "loader.h"
 #include "log.h"
 #include "memobj.h"
-#include "net_if.h"
 #include "path.h"
 #include "signals.h"
 #include "threads.h"
@@ -40,8 +39,8 @@
 #include "vm.h"
 #include "gen/trap_names.inc"
 
-namespace irun { extern char g_exe_path[1024]; }
-namespace irun::trap {
+namespace idroid { extern char g_exe_path[1024]; }
+namespace idroid::trap {
 
 Sys sysctl(Ctx& c, const uint64_t* a);
 Sys sysctlbyname(Ctx& c, const uint64_t* a);
@@ -56,8 +55,8 @@ Sys csops(Ctx& c, const uint64_t* a);
 
 namespace {
 
-using namespace irun::gen;
-namespace d = irun::darwin;
+using namespace idroid::gen;
+namespace d = idroid::darwin;
 
 template <typename T>
 T* gp(uint64_t addr) { return reinterpret_cast<T*>(addr); }
@@ -193,8 +192,8 @@ Sys do_open(int64_t dirfd, uint64_t p, int dflags, int mode) {
     ILOG(kPath, "open %s (disk image %s) -> %d", host_path, image, fd);
     return fd < 0 && errno == ENOENT ? Sys::fail(d::ENXIO_) : host(fd);
   }
-  if (!strcmp(host_path, "/dev/irun-camera-stream")) return open_camera(lflags, 5);
-  if (!strcmp(host_path, "/dev/irun-camera-front-stream")) return open_camera(lflags, 7);
+  if (!strcmp(host_path, "/dev/idroid-camera-stream")) return open_camera(lflags, 5);
+  if (!strcmp(host_path, "/dev/idroid-camera-front-stream")) return open_camera(lflags, 7);
   if (!strcmp(host_path, hostlink::kAudioDevice)) {
     // The speaker is the audio server's alone: the volume link's owner is whoever holds it,
     // so nothing else may hold it first.
@@ -202,11 +201,6 @@ Sys do_open(int64_t dirfd, uint64_t p, int dflags, int mode) {
     return host(hostlink::audio_open(lflags & O_CLOEXEC));
   }
   if (!strcmp(host_path, hostlink::kVolumeDevice)) return host(hostlink::volume_open(lflags & O_CLOEXEC));
-  if (!strcmp(host_path, hostlink::kAudioInDevice)) {
-    int fd = hostlink::audio_in_open(lflags & O_CLOEXEC);
-    if (fd >= 0 && (lflags & O_NONBLOCK)) fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
-    return host(fd);
-  }
   int fd = open(host_path, lflags, narrow ? (want | 0600) : want);
   if (fd >= 0 && narrow) d::set_guest_mode(nullptr, fd, want);
   if (fd >= 0 && creating) d::set_owner(host_path, fd, proc::cred().euid, proc::cred().egid, true, true);
@@ -521,7 +515,7 @@ Sys psynch_cvsignal(const uint64_t* a) {
   uint32_t seen = static_cast<uint32_t>(a[2]);
   uint32_t limit = static_cast<uint32_t>(a[1]) & ~0xffu;
   for (int faults = 0; static_cast<int32_t>(limit - seen) > 0;) {
-    int r = irun_guest_cas32(u, &seen, limit);
+    int r = idroid_guest_cas32(u, &seen, limit);
     if (r > 0) break;
     if (r < 0) {
       // Retry briefly in case another thread concurrently restored a CoW snapshot page
@@ -961,89 +955,6 @@ Sys do_ulock_wake(uint32_t op, uint64_t addr) {
   _exit(status);
 }
 
-// Interface enumeration (SIOCGIF*): the guest's interfaces, synthesised
-// (kernel/net_if.h). Darwin ioctl numbers (sys/sockio.h): the current ones
-// (SIOCGIFADDR 33, SIOCGIFBRDADDR 34, SIOCGIFCONF 36, SIOCGIFNETMASK 37,
-// SIOCGIFMTU 51) and the older OSIOCGIF* ones (13, 19, 20, 21) the guest
-// still uses — 0xc0086914 in the log is the old SIOCGIFCONF. struct ifreq is
-// 32 bytes; struct ifconf's length field in the number is 8, its LP64 layout
-// is ifc_len at 0 and the buffer pointer at 8.
-void put_sin(void* dst, uint32_t addr) {
-  uint8_t b[16] = {};
-  b[0] = 16;  // sin_len
-  b[1] = 2;   // AF_INET
-  memcpy(b + 4, &addr, 4);
-  memcpy(dst, b, 16);
-}
-
-const netif::Iface* find_iface(const netif::Iface* ifs, int n, const char* name) {
-  for (int i = 0; i < n; ++i)
-    if (strncmp(name, ifs[i].name, 16) == 0) return &ifs[i];
-  return nullptr;
-}
-
-Sys do_ifconf(const uint64_t* a) {
-  if (!a[2] || !vm::range_in_guest(a[2], 16)) return Sys::fail(d::EFAULT_);
-  int cap = 0;
-  uint64_t buf = 0;
-  memcpy(&cap, gp<void>(a[2]), 4);
-  memcpy(&buf, gp<uint8_t>(a[2]) + 8, 8);
-  if (cap < 0) cap = 0;
-  if (cap > 0 && (!buf || !vm::range_in_guest(buf, static_cast<uint64_t>(cap))))
-    return Sys::fail(d::EFAULT_);
-  netif::Iface ifs[2];
-  int n = netif::list(ifs, 2);
-  // SIOCGIFCONF lists addresses, one ifreq per address.
-  int used = 0;
-  for (int i = 0; i < n; ++i) {
-    if (!ifs[i].has_addr) continue;
-    if (used + 32 > cap) break;
-    uint8_t* req = gp<uint8_t>(buf) + used;
-    memset(req, 0, 32);
-    memcpy(req, ifs[i].name, strlen(ifs[i].name));
-    put_sin(req + 16, ifs[i].addr);
-    used += 32;
-  }
-  memcpy(gp<void>(a[2]), &used, 4);
-  return Sys::ok();
-}
-
-Sys do_ifreq(uint32_t cmd, const uint64_t* a) {
-  if (!a[2] || !vm::range_in_guest(a[2], 32)) return Sys::fail(d::EFAULT_);
-  char name[16] = {};
-  memcpy(name, gp<void>(a[2]), 16);
-  netif::Iface ifs[2];
-  int n = netif::list(ifs, 2);
-  const netif::Iface* f = find_iface(ifs, n, name);
-  if (!f) return Sys::fail(d::ENXIO_);  // XNU's ifunit(): no such interface
-  uint8_t* u = gp<uint8_t>(a[2]);
-  switch (cmd) {
-    case 0xc0206911u: {  // SIOCGIFFLAGS
-      uint16_t fl = static_cast<uint16_t>(f->flags);
-      memcpy(u + 16, &fl, 2);
-      return Sys::ok();
-    }
-    case 0xc020690du: case 0xc0206921u:  // SIOCGIFADDR (old 13, current 33)
-      if (!f->has_addr) return Sys::fail(d::EADDRNOTAVAIL_);
-      put_sin(u + 16, f->addr);
-      return Sys::ok();
-    case 0xc0206915u: case 0xc0206925u:  // SIOCGIFNETMASK (old 21, current 37)
-      if (!f->has_addr) return Sys::fail(d::EADDRNOTAVAIL_);
-      put_sin(u + 16, f->netmask);
-      return Sys::ok();
-    case 0xc0206913u: case 0xc0206922u:  // SIOCGIFBRDADDR (old 19, current 34)
-      if (!f->has_addr) return Sys::fail(d::EADDRNOTAVAIL_);
-      put_sin(u + 16, f->addr | ~f->netmask);
-      return Sys::ok();
-    case 0xc0206933u: {  // SIOCGIFMTU (51)
-      uint32_t mtu = f->mtu;
-      memcpy(u + 16, &mtu, 4);
-      return Sys::ok();
-    }
-  }
-  return Sys::fail(d::ENOTTY_);
-}
-
 }  // namespace
 
 Sys bsd(Ctx& c, int n, const uint64_t* a) {
@@ -1300,15 +1211,6 @@ Sys bsd(Ctx& c, int n, const uint64_t* a) {
         case 0x40046501u:  // SIOCGKEVID: the id of the last event
           if (a[2]) memset(gp<void>(a[2]), 0, 4);
           return Sys::ok();
-        case 0xc0086914u: case 0xc0086924u:  // SIOCGIFCONF (old 20, current 36)
-        case 0xc0106914u: case 0xc0106924u:  // the same, LP64-sized ifconf
-          return do_ifconf(a);
-        case 0xc0206911u:  // SIOCGIFFLAGS
-        case 0xc020690du: case 0xc0206921u:  // SIOCGIFADDR
-        case 0xc0206915u: case 0xc0206925u:  // SIOCGIFNETMASK
-        case 0xc0206913u: case 0xc0206922u:  // SIOCGIFBRDADDR
-        case 0xc0206933u:  // SIOCGIFMTU
-          return do_ifreq(static_cast<uint32_t>(a[1]), a);
       }
       if (struct stat img; (static_cast<uint32_t>(a[1]) & 0xff00) == ('d' << 8) &&
                            fd_is_disk(static_cast<int>(a[0]), &img)) {
@@ -1767,4 +1669,4 @@ Sys bsd(Ctx& c, int n, const uint64_t* a) {
   }
 }
 
-}  // namespace irun::trap
+}  // namespace idroid::trap

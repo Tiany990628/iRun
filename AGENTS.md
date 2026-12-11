@@ -1,11 +1,11 @@
 # AGENTS.md
 
-Guidance for coding agents working in the iRun repository. Read this file first; load the
+Guidance for coding agents working in the iDroid repository. Read this file first; load the
 deeper references under `docs/` and `gpu/` only when your task touches those areas.
 
 ## Project overview
 
-iRun runs the user space of an unmodified iOS firmware (`iOS 27.2.1` / `24B156` for
+iDroid runs the user space of an unmodified iOS firmware (`iOS 27.2.1` / `24B156` for
 `iPhone14,7`) natively on arm64 Android inside an ordinary app, without root or CPU
 emulation:
 
@@ -60,41 +60,41 @@ emulation:
 | `kernel/` | `ikernel` (C++20 static arm64 binary): traps, BSD, Mach/IPC/MIG, VM, IOKit, IOSurface, host links; `kernel/gen/` holds generated tables |
 | `app/` | Android app (`dev.irun.panel`, plain Java + JNI, no Gradle): setup guide, boot, screen/display relay, touch, audio, IPA installer |
 | `gpu/` | Hardware rendering: `gpu-host`, patches to `reims-vgpu`/`metal2vulkan`, iOS Metal bundle compat stubs, device records, GPU tests & perf scripts |
-| `guest/` | iRun code running inside iOS (arm64e, iOS SDK): speaker audio plugin (`guest/audio/`), IPv4 DNS bridge (`guest/dns/`), IPA installer daemon (`guest/installer/`) |
+| `guest/` | iDroid code running inside iOS (arm64e, iOS SDK): speaker audio plugin (`guest/audio/`), IPv4 DNS bridge (`guest/dns/`), IPA installer daemon (`guest/installer/`) |
 | `tools/fwprep/` | Firmware preparation tool (Go + cgo LZFSE), built for both Android and host |
 | `tools/` | `panel.py` (panel/audio client), `display-relay.c`, `gen_logo.py`, `gen_*_names.py` |
 | `fw/` | Firmware analysis (`isa_census.py`) |
-| `scripts/` | Build, deploy, boot, test, and symbolication scripts (`device.sh` defines `IRUN_TARGET`) |
+| `scripts/` | Build, deploy, boot, test, and symbolication scripts (`device.sh` defines `IDROID_TARGET`) |
 | `tests/` | `tests/guest/` (arm64e iOS self-checking tests), `tests/abi/` (programs run on both XNU and ikernel, whose records must agree) and `tests/host/` (ikernel unit tests on device) |
 | `docs/` | Developer documentation (`architecture.md`, `building.md`, `development.md`, `gpu/`) |
-| `site/` | Project website ([irun.run](https://irun.run/)) |
+| `site/` | Project website ([idroid.run](https://idroid.run/)) |
 | `spikes/` | Host capability probes (`p0probe.c`) |
 | `work/`, `build/` | Git-ignored working files (firmware, rootfs, `work/src/` reference repos) and build outputs |
 
 ## Quick commands
 
 Target selection: `ANDROID_SERIAL` selects the device (default `emulator-5554`).
-`IRUN_TARGET` selects where iOS lives (`shell` = `/data/local/tmp/irun`, default;
+`IDROID_TARGET` selects where iOS lives (`shell` = `/data/local/tmp/idroid`, default;
 `app` = app data dir via `run-as dev.irun.panel` — runs tests in `files/dev/` beside a
 running app without killing it or rebuilding the APK; `local` = no device, this arm64 Linux
 machine with the firmware in `work/local/root`, for `run.sh`/`test-guest.sh`/`test-host.sh`).
 
 ```sh
 # Build
-scripts/build.sh                    # ikernel -> build/android/irun-kernel
+scripts/build.sh                    # ikernel -> build/android/ikernel
 scripts/build-fwprep.sh             # fwprep -> build/{android,host}/fwprep
 scripts/build-audio.sh              # speaker driver -> build/guest-audio
 scripts/build-dns.sh                # DNS bridge for Network.framework -> build/guest-dns
 scripts/build-installer.sh          # IPA installer daemon -> build/guest-installer
-scripts/build-apk.sh                # Android APK -> build/apk/irun.apk
+scripts/build-apk.sh                # Android APK -> build/apk/idroid.apk
 scripts/build-guest.sh              # tests/guest -> build/guest (needs iOS SDK)
 
 # Test & debug
 scripts/test-guest.sh [test...]     # self-checking guest + host tests
 scripts/test-abi.sh [test...]       # ABI tests: ikernel's answers against XNU's kept records
 scripts/test-abi.sh xnu|record      # on a Mac: check / rewrite those records from its XNU
-IRUN_TARGET=app scripts/test-guest.sh
-IRUN_TARGET=local scripts/test-guest.sh   # on arm64 Linux, no device or adb
+IDROID_TARGET=app scripts/test-guest.sh
+IDROID_TARGET=local scripts/test-guest.sh   # on arm64 Linux, no device or adb
 scripts/run.sh --log missing /usr/local/bin/foundation
 scripts/boot.sh [ikernel args]      # boot full iOS as shell user (scripts/boot.sh stop)
 scripts/demo.sh                     # install APK & open app (scripts/demo.sh stop)
@@ -112,7 +112,7 @@ scripts/sym.sh 0x18053efd8          # symbolize guest address against work/fw sh
   by `--only`. Add `--guest-env OS_ACTIVITY_DT_MODE=1` to route `os_log` to `stderr`.
 - **Shared arena collisions:** `scripts/run.sh` under `shell` stops any booted `shell`
   system because they share the arena. Running a standalone guest beside a booted system
-  requires `--scratch DIR` (done automatically by `IRUN_TARGET=app scripts/run.sh` and
+  requires `--scratch DIR` (done automatically by `IDROID_TARGET=app scripts/run.sh` and
   `scripts/test-gpu.sh`).
 - **Slow `/proc` scans as app user:** walking all of `/proc` takes ~8 seconds on a phone
   (every other user's entry fails individually). Filter with `ps -o pid= -u $(id -u)` first.
@@ -136,7 +136,7 @@ Load only the document that matches your current task:
 | --- | --- |
 | `kernel/` internals, file-by-file breakdown, app internals, panel/audio links, `fwprep` pipeline | [docs/architecture.md](docs/architecture.md) |
 | Toolchains, building components, `demo.sh` staging, host-side `work/` firmware layout, `fwprep` CLI | [docs/building.md](docs/building.md) |
-| `ikernel` CLI flags (`--log`, `--probe`, `--poke`, `--scratch`, etc.), `files/irun-kernel.args`/`.run`, `IRUN_TARGET`, `panel.py`, `prepare-data.sh`, `fwprep cache -patch-only` | [docs/development.md](docs/development.md) |
+| `ikernel` CLI flags (`--log`, `--probe`, `--poke`, `--scratch`, etc.), `files/ikernel.args`/`.run`, `IDROID_TARGET`, `panel.py`, `prepare-data.sh`, `fwprep cache -patch-only` | [docs/development.md](docs/development.md) |
 | Hardware rendering (`reims-vgpu`, `metal2vulkan`, `gpu-host`, Metal bundle), GPU build/tests/FPS benchmarks, GPU debugging | [gpu/README.md](gpu/README.md) |
 | GPU root-cause analyses & driver workarounds (e.g. Adreno in-place attachment reads) | [docs/gpu/README.md](docs/gpu/README.md) |
 | Known user-facing bugs, device/kernel/CPU floors, GPU compatibility status | [KNOWN-ISSUES.md](KNOWN-ISSUES.md) |

@@ -6,7 +6,7 @@
 #pragma once
 #include <cstddef>
 
-namespace irun::path {
+namespace idroid::path {
 
 inline constexpr size_t kMax = 4096;
 
@@ -31,4 +31,4 @@ int chdir(const char* guest);
 int resolve(const char* guest, bool follow_last, char* host_out, char* guest_out = nullptr,
             const char* base_guest = nullptr);
 
-}  // namespace irun::path
+}  // namespace idroid::path

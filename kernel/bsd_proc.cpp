@@ -12,14 +12,14 @@
 #include "trap.h"
 #include "proc.h"
 
-namespace irun {
+namespace idroid {
 extern char g_exe_path[1024];
 }
 
-namespace irun::trap {
+namespace idroid::trap {
 namespace {
 
-namespace d = irun::darwin;
+namespace d = idroid::darwin;
 
 const char* exe_name(const char* path) {
   const char* s = strrchr(path, '/');
@@ -170,4 +170,4 @@ Sys proc_info(Ctx&, const uint64_t* a) {
   }
 }
 
-}  // namespace irun::trap
+}  // namespace idroid::trap

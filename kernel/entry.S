@@ -3,9 +3,9 @@
 // Entering guest code and coming back on a signal or fast userspace svc trampoline.
 //
 // A guest thread is a host thread that has jumped into guest code. Rewritten `svc #0x80`
-// sites in libsystem_kernel and dyld jump directly to irun_fast_svc_entry in userspace
+// sites in libsystem_kernel and dyld jump directly to idroid_fast_svc_entry in userspace
 // (no seccomp/SIGSYS round-trip); any remaining `svc` or fault comes back through
-// irun_signal_entry on the alternate stack. Two registers differ between the worlds:
+// idroid_signal_entry on the alternate stack. Two registers differ between the worlds:
 //   x18        guest: its thread pointer (Apple leaves x18 to the platform)
 //              host: Android's shadow call stack
 //   TPIDR_EL0  guest: ThreadHost* (guest `mrs xN, tpidr_el0` reads are rewritten to 0)
@@ -28,12 +28,12 @@
 #define MC_PC       264
 #define MC_PSTATE   272
 
-// void irun_enter_guest_regs(const uint64_t regs[11])  x0..x7, sp, pc, x18
-    .globl irun_enter_guest_regs
-    .type irun_enter_guest_regs, %function
-irun_enter_guest_regs:
+// void idroid_enter_guest_regs(const uint64_t regs[11])  x0..x7, sp, pc, x18
+    .globl idroid_enter_guest_regs
+    .type idroid_enter_guest_regs, %function
+idroid_enter_guest_regs:
     mov x19, x0                         // preserve regs pointer across helper (noreturn)
-    bl  irun_thread_host_for_enter    // x0 = ThreadHost* for this thread
+    bl  idroid_thread_host_for_enter    // x0 = ThreadHost* for this thread
     msr tpidr_el0, x0                   // guest TPIDR_EL0 = ThreadHost*
     mov x17, x19
     ldr x16, [x17, #72]                 // pc
@@ -66,7 +66,7 @@ irun_enter_guest_regs:
     mov x29, #0
     mov x30, #0
     br x16
-    .size irun_enter_guest_regs, .-irun_enter_guest_regs
+    .size idroid_enter_guest_regs, .-idroid_enter_guest_regs
 
 // Userspace fast-svc entry reached from rewritten `svc #0x80` trampolines.
 // On entry:
@@ -75,9 +75,9 @@ irun_enter_guest_regs:
 //   [x17, #TH_TMP16] = guest x16 (Darwin syscall number)
 //   [x17, #TH_FAST_MC + MC_PC] = return PC (site + 4)
 //   all other GPRs, sp, nzcv, q0..q31 = guest values.
-    .globl irun_fast_svc_entry
-    .type irun_fast_svc_entry, %function
-irun_fast_svc_entry:
+    .globl idroid_fast_svc_entry
+    .type idroid_fast_svc_entry, %function
+idroid_fast_svc_entry:
     add x16, x17, #TH_FAST_MC           // x16 = &th->fast_uc.uc_mcontext
     stp x0,  x1,  [x16, #MC_REGS + 0*8]
     stp x2,  x3,  [x16, #MC_REGS + 2*8]
@@ -131,7 +131,7 @@ irun_fast_svc_entry:
 
     mov x0,  x17                        // arg0: ThreadHost* th
     add x1,  x17, #TH_FAST_UC           // arg1: ucontext_t* uc
-    bl  irun_fast_svc_dispatch
+    bl  idroid_fast_svc_dispatch
 
     // Back from dispatch (works across fork and workqueue restart()).
     mov x17, sp
@@ -178,14 +178,14 @@ irun_fast_svc_entry:
     ldr x17, [x16, #MC_PC]              // x17 = return PC (or workqueue restart PC)
     ldr x16, [x16, #MC_REGS + 16*8]     // restore guest x16
     br  x17
-    .size irun_fast_svc_entry, .-irun_fast_svc_entry
+    .size idroid_fast_svc_entry, .-idroid_fast_svc_entry
 
-// void irun_signal_entry(int sig, siginfo_t*, void* ucontext)  (SA_SIGINFO|SA_ONSTACK)
+// void idroid_signal_entry(int sig, siginfo_t*, void* ucontext)  (SA_SIGINFO|SA_ONSTACK)
 // lr is the kernel's restorer (rt_sigreturn); it runs with whatever TPIDR_EL0 we
 // restore here, which it does not use.
-    .globl irun_signal_entry
-    .type irun_signal_entry, %function
-irun_signal_entry:
+    .globl idroid_signal_entry
+    .type idroid_signal_entry, %function
+idroid_signal_entry:
     mrs x10, tpidr_el0                  // the interrupted world's value
     stp x29, x30, [sp, #-32]!
     str x10, [sp, #16]
@@ -200,31 +200,31 @@ irun_signal_entry:
     ldr x18, [x9, #TH_X18]
     ldr x10, [x9, #TH_TPIDR]
     msr tpidr_el0, x10
-1:  bl irun_signal_dispatch
+1:  bl idroid_signal_dispatch
     ldr x10, [sp, #16]
     msr tpidr_el0, x10                  // back to the interrupted world's value
     ldp x29, x30, [sp], #32
     ret
-    .size irun_signal_entry, .-irun_signal_entry
+    .size idroid_signal_entry, .-idroid_signal_entry
 
-// int irun_guest_cas32(uint32_t* addr, uint32_t* expected, uint32_t desired)
+// int idroid_guest_cas32(uint32_t* addr, uint32_t* expected, uint32_t desired)
 // Fault-contained 32-bit sequentially-consistent compare-exchange on guest memory.
 // Returns 1 on swap, 0 on mismatch (*expected updated), -1 on SIGSEGV/SIGBUS.
 // signals.cpp handles vm::write_held and memobj::on_write_fault before redirecting
 // any remaining fault in [fault_lo, fault_hi) to recover.
-    .globl irun_guest_cas32
-    .type irun_guest_cas32, %function
-    .globl irun_guest_cas32_fault_lo
-    .globl irun_guest_cas32_fault_hi
-    .globl irun_guest_cas32_recover
-irun_guest_cas32:
+    .globl idroid_guest_cas32
+    .type idroid_guest_cas32, %function
+    .globl idroid_guest_cas32_fault_lo
+    .globl idroid_guest_cas32_fault_hi
+    .globl idroid_guest_cas32_recover
+idroid_guest_cas32:
     ldr w3, [x1]
-irun_guest_cas32_fault_lo:
+idroid_guest_cas32_fault_lo:
 1:  ldaxr w4, [x0]
     cmp w4, w3
     b.ne 2f
     stlxr w5, w2, [x0]
-irun_guest_cas32_fault_hi:
+idroid_guest_cas32_fault_hi:
     cbnz w5, 1b
     mov w0, #1
     ret
@@ -232,10 +232,10 @@ irun_guest_cas32_fault_hi:
     str w4, [x1]
     mov w0, #0
     ret
-irun_guest_cas32_recover:
+idroid_guest_cas32_recover:
     clrex
     mov w0, #-1
     ret
-    .size irun_guest_cas32, .-irun_guest_cas32
+    .size idroid_guest_cas32, .-idroid_guest_cas32
 
     .section .note.GNU-stack,"",%progbits

@@ -62,7 +62,7 @@ func install(args []string) error {
 	fl := flag.NewFlagSet("install", flag.ExitOnError)
 	firmware := fl.String("firmware", "", "directory of the downloaded members")
 	root := fl.String("root", "", "the root to make")
-	ikernel := fl.String("irun-kernel", "", "ikernel, which runs the firmware's newfs_apfs for the disk")
+	ikernel := fl.String("ikernel", "", "ikernel, which runs the firmware's newfs_apfs for the disk")
 	local := fl.Bool("local-ipsw", false, "read a seekable IPSW on stdin or a passed descriptor")
 	socket := fl.String("local-ipsw-socket", "", "private Unix socket for IPSW descriptor")
 	keep := fl.Bool("keep", false, "keep the images afterwards")

@@ -2,7 +2,7 @@
 // clang-format off
 #pragma once
 #include <cstdint>
-namespace irun::gen {
+namespace idroid::gen {
 struct MigName { uint32_t id; const char* name; const char* subsystem; };
 inline constexpr MigName kMigNames[] = {
   {65, "mach_notify_port_deleted", "notify"},
@@ -737,4 +737,4 @@ enum MigId : uint32_t {
   MIG_mach_eventlink_associate = 716202,
   MIG_mach_eventlink_disassociate = 716203,
 };
-}  // namespace irun::gen
+}  // namespace idroid::gen

@@ -90,7 +90,7 @@ gold dashes.
 ### Standalone Pure-Vulkan Reproducer
 
 A standalone C program linked directly against Android's `/system/lib64/libvulkan.so`
-(zero `metal2vulkan`, `reims-vgpu`, or `iRun` code) reproduced the bug deterministically
+(zero `metal2vulkan`, `reims-vgpu`, or `iDroid` code) reproduced the bug deterministically
 on the Adreno 840 (driver `0x8034a003`, Vulkan `1.4.295`) using `512 × 512` and
 `1170 × 2296` `R16G16B16A16_SFLOAT` attachments, `loadOp = CLEAR(5.0)`, and the minimal
 fragment shader `out0 = subpassLoad(in0)`:

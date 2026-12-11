@@ -156,7 +156,7 @@ void install() {
 
 namespace {
 
-using namespace irun;
+using namespace idroid;
 
 constexpr int32_t kIOReturnSuccess = 0;
 constexpr int32_t kIOReturnInternalError = static_cast<int32_t>(0xE00002BC);
@@ -329,7 +329,7 @@ class Host {
     if (surface_ram_bytes) {
       // The surfaces' memory: a file ikernel's processes map their surfaces from, all of it
       // mapped here for the device, for as long as the process lives.
-      ram_fd_ = static_cast<int>(syscall(SYS_memfd_create, "irun-surfaces", MFD_CLOEXEC));
+      ram_fd_ = static_cast<int>(syscall(SYS_memfd_create, "idroid-surfaces", MFD_CLOEXEC));
       void* at = MAP_FAILED;
       if (ram_fd_ >= 0 && ftruncate(ram_fd_, static_cast<off_t>(surface_ram_bytes)) == 0)
         at = mmap(nullptr, surface_ram_bytes, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_NORESERVE, ram_fd_, 0);
@@ -2899,7 +2899,7 @@ static void exit_on_sigterm() {
 }
 
 // --driver DIR: Vulkan through the driver in DIR (libvulkan_freedreno.so, Mesa's Turnip) in
-// place of the device's own, where that is below metal2vulkan's floor. libirun_vulkan.so
+// place of the device's own, where that is below metal2vulkan's floor. libidroid_vulkan.so
 // beside this program (vulkan_shim.c) is then the Vulkan loader the library opens: its soname is
 // libvulkan.so.1, the first name metal2vulkan's runtime opens, so loaded here first it is the
 // one the library finds; it opens the system's loader through libadrenotools, which has that
@@ -2913,11 +2913,11 @@ static bool use_driver(const char* dir) {
   const char* slash = strrchr(exe, '/');
   if (!slash) return false;
   std::string here(exe, slash - exe + 1);
-  std::string shim = here + "libirun_vulkan.so";
+  std::string shim = here + "libidroid_vulkan.so";
   std::string driver(dir);
   if (driver.empty() || driver.back() != '/') driver += '/';
-  setenv("IRUN_VULKAN_DRIVER_DIR", driver.c_str(), 1);
-  setenv("IRUN_VULKAN_HOOK_DIR", here.c_str(), 1);
+  setenv("IDROID_VULKAN_DRIVER_DIR", driver.c_str(), 1);
+  setenv("IDROID_VULKAN_HOOK_DIR", here.c_str(), 1);
   setenv("LD_PRELOAD", shim.c_str(), 1);
   if (!dlopen(shim.c_str(), RTLD_NOW | RTLD_GLOBAL)) {
     fprintf(stderr, "gpu-host: --driver: %s\n", dlerror());
@@ -2981,7 +2981,7 @@ int main(int argc, char** argv) {
             "  --env NAME=VALUE the environment variable, set before the library is loaded\n"
             "  --no-batch       the bundle's creates and destroys one a call, not held and sent together\n"
             "  --driver DIR     Vulkan through the driver in DIR (libvulkan_freedreno.so) in place of the\n"
-            "                   device's own, by libirun_vulkan.so beside this program\n"
+            "                   device's own, by libidroid_vulkan.so beside this program\n"
             "  --display RELAY  the panel's pictures go to the app as the GPU's buffers; RELAY is the\n"
             "                   command that runs the display link's relay as the app's user\n");
     return 2;

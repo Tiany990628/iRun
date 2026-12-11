@@ -5,7 +5,7 @@
 #pragma once
 #include <cstdint>
 
-namespace irun::loader {
+namespace idroid::loader {
 
 struct SharedCache {
   uint64_t base = 0;   // mapped address of the first subcache header
@@ -52,4 +52,4 @@ int map_executable(const char* guest_path, Image* out);
 uint64_t build_stack(const Image& exe, const char* guest_path, int argc, const char* const* argv,
                      const char* const* envp, uint64_t* stack_lo, uint64_t* stack_hi, uint32_t main_thread_port);
 
-}  // namespace irun::loader
+}  // namespace idroid::loader

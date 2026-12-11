@@ -26,7 +26,7 @@ var panels = map[string][3]int{
 }
 
 // writeIdentity writes or removes the identity beside the registry in dir, which is
-// System/Library/Caches/irun of a root (or of a directory with nothing else in it).
+// System/Library/Caches/idroid of a root (or of a directory with nothing else in it).
 func writeIdentity(dir string, dt *dtNode) error {
 	path := filepath.Join(dir, identityFile)
 	m, _ := dt.prop("model")

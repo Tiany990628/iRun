@@ -23,7 +23,7 @@
 #include "shm.h"
 #include "vm.h"
 
-namespace irun::memobj {
+namespace idroid::memobj {
 namespace {
 
 // An entry (a VM object, in XNU's terms) lives while a port names it or a process has it
@@ -1108,4 +1108,4 @@ int remap(uint64_t* addr_io, uint64_t size, uint64_t mask, uint32_t flags, uint6
   return 0;
 }
 
-}  // namespace irun::memobj
+}  // namespace idroid::memobj

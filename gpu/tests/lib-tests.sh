@@ -14,7 +14,7 @@ set -eu
 SERIAL=$1; JSON=$2; OUT=$3; JOBS=${4:-4}; ONLY=${5:-}
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/../env.sh"
-D=${DEVICE_DIR:-/data/local/tmp/irun-gpu-libtests}
+D=${DEVICE_DIR:-/data/local/tmp/idroid-gpu-libtests}
 A="adb -s $SERIAL"
 mkdir -p "$OUT"
 $A shell "mkdir -p $D/bin $D/src $D/run"

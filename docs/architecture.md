@@ -1,6 +1,6 @@
 # Architecture & Layout
 
-Technical overview of how iRun runs unmodified iOS user space on Android, how the Android
+Technical overview of how iDroid runs unmodified iOS user space on Android, how the Android
 app and links are structured, and where everything lives in the repository.
 
 ## Core design
@@ -24,9 +24,11 @@ app and links are structured, and where everything lives in the repository.
   experimental).
 - **Hardware is described, not emulated.** The IOKit registry is generated from the phone's
   own device tree (`fwprep registry`). Without GPU acceleration, the display is a
-  framebuffer service that Core Animation's software renderer draws into; touch and buttons
-  are HID event services. With GPU acceleration, Metal runs over Vulkan on the phone's GPU
-  ([gpu/README.md](../gpu/README.md)). Speaker output is handled by iRun's own driver
+  framebuffer service that Core Animation's software renderer draws into; touch, buttons,
+  the phone's accelerometer, gyroscope and magnetometer, and the device motion and device
+  orientation its motion coprocessor would report are HID event services. With GPU
+  acceleration, Metal runs over Vulkan on the phone's GPU
+  ([gpu/README.md](../gpu/README.md)). Speaker output is handled by iDroid's own driver
   inside iOS (`guest/audio`), loaded by iOS's audio server as a third-party plugin.
 - **The Android app is the phone.** The app packages `ikernel` (and `fwprep` / `gpu-host`
   where built) as native libraries under `lib/arm64/`, stores the firmware in its private
@@ -51,16 +53,16 @@ preparation step, compiled both as `libfwprep.so` for the Android app and as a h
    and ISA compatibility instructions (`-ldar`, `-nopauth`), and applies `codePatches`
    defined in `tools/fwprep/cache.go`.
 4. **IOKit registry (`fwprep registry`).** Compiles the device tree into
-   `System/Library/Caches/irun/registry.bin`. The app refreshes older registries at boot.
-   For local IPSW installs without a retained tree, fwprep updates the battery service in
-   the existing registry and leaves the Data volume in place.
+   `System/Library/Caches/idroid/registry.bin`. The app refreshes older registries at boot.
+   For local IPSW installs without a retained tree, fwprep updates the battery and motion
+   sensor services in the existing registry and leaves the Data volume in place.
 5. **Data volume (`fwprep data`).** Creates what a restore leaves on an iPhone: Data volume
    directories, persona manifest, finished Setup Assistant state, missing-hardware daemons
    disabled, lock screen switched off (`SBDontLockEver` as a managed preference; keep it
-   with `-lockscreen` / `IRUN_LOCKSCREEN=1`), and the sparse APFS disk image formatted by
+   with `-lockscreen` / `IDROID_LOCKSCREEN=1`), and the sparse APFS disk image formatted by
    the firmware's own `newfs_apfs` (what `/dev/disk0s1` reads as for boot-time `fsck`; the
    files themselves live in the root directory).
-6. **Launchd jobs (`fwprep job`).** Registers iRun's own guest daemons into the firmware's
+6. **Launchd jobs (`fwprep job`).** Registers iDroid's own guest daemons into the firmware's
    `launchd` job cache (`/System/Library/xpc/launchd.plist`).
 
 ### A second device: Apple Watch (experimental)
@@ -71,7 +73,7 @@ from the firmware, not from a switch:
 
 - **No OS cryptex.** The shared cache is on the System volume; `ikernel` looks for it in
   the cryptex first and then there. The code patches are chosen by the cache's UUID.
-- **Identity.** `fwprep registry` writes `System/Library/Caches/irun/identity` (model,
+- **Identity.** `fwprep registry` writes `System/Library/Caches/idroid/identity` (model,
   board, system version, panel) beside the registry for a root that is not the phone's;
   `ikernel` answers `sysctl` and sizes the framebuffer from it, and is the phone without it.
 - **No personas.** A watch's `launchd` spawns nothing into a persona; a process without one
@@ -116,6 +118,16 @@ benchmarking, and [docs/gpu/README.md](gpu/README.md) for driver workaround deep
   does not lock (tapping wakes the panel if iOS turns it off). Edge swipes forward directly
   to iOS (Home, Control Center); Android briefly overlays system bars when a swipe starts at
   an edge.
+- **Motion sensors (`MotionSensors.java`).** Android's accelerometer, gyroscope and
+  magnetometer, each turned on while iOS wants it (CMMotionManager's updates, through the
+  sensors' HID services in `backboardd`) at the rate it asks for; samples go over the panel
+  link in iOS's units and with their times. What the iPhone's motion coprocessor would work
+  out comes from Android's sensor fusion: device motion (attitude from the game rotation
+  vector, rotation rate, user acceleration), which `locationd` reads through IOHIDLib's
+  FastPath from a latest sample shared between processes, and which way up the phone is
+  held (from gravity, sent when it changes), from which `locationd` tells `backboardd` how
+  to turn the screen. `locationd` is enabled again for this (on a phone only: a watch's
+  registry has no motion services).
 - **Audio (`AudioLink.java`).** Plays speaker audio from the audio link through an Android
   `AudioTrack` while the app is on screen. iOS controls its own volume with the volume keys,
   and Android's media volume scales on top.
@@ -124,28 +136,25 @@ benchmarking, and [docs/gpu/README.md](gpu/README.md) for driver workaround deep
   when the app configures the socket. IOKit reads one report per request and notifies clients
   with active registrations when the gauge changes.
 - **Boot screen & icon (`BootAnimation.java`, `tools/gen_logo.py`).** While iOS has no frame
-  yet, displays the iRun logo (an Android robot with an apple on its belly).
+  yet, displays the iDroid logo (an Android robot with an apple on its belly).
   `BootAnimation.java` animates the robot tipping its head open and the apple hopping in,
   currently disabled (`PanelView.ANIMATE`) so 60 FPS redraws do not compete for CPU during
   iOS boot. `tools/gen_logo.py` generates the launcher icon vectors and
-  `assets/irun-logo.svg`.
+  `assets/idroid-logo.svg`.
 - **IPA installer (`InstallActivity.java`, `Installer.java`, `guest/installer/`).** Sharing
-  or opening an `.ipa` with iRun ("Send to iOS") unpacks the `.app` into an inbox in
-  the root; the guest daemon `dev.irun.installd` (`guest/installer/irun-installd.m`)
+  or opening an `.ipa` with iDroid ("Install in iOS") unpacks the `.app` into an inbox in
+  the root; the guest daemon `dev.idroid.installd` (`guest/installer/idroid-installd.m`)
   creates its containers, moves it in, and triggers an app database rebuild so it appears on
   the last Home Screen page. Only unencrypted apps run (App Store downloads are encrypted).
-  Any other shared file goes into a second inbox in the root (`FileTransfer.java`) and the
-  same daemon moves it into the Files app's Downloads folder
-  (`/var/mobile/Library/Downloads`), so it shows in Files &gt; On My iPhone &gt; Downloads.
 
 ## Guest networking
 
-Guest networking (`kernel/bsd_net.cpp`, `guest/dns/irun-dns.c`) uses Android sockets and
+Guest networking (`kernel/bsd_net.cpp`, `guest/dns/idroid-dns.c`) uses Android sockets and
 the app's network access:
 
 - Outbound access is enabled by default for every guest app and background service,
   including daemons started before an app is opened.
-- The optional `irun-dns` daemon answers `Network.framework` address lookups through
+- The optional `idroid-dns` daemon answers `Network.framework` address lookups through
   Android's resolver (IPv4 only). `Network.framework` sees a single interface; network
   changes are not signalled yet.
 - Listening sockets accept connections from the device itself only (loopback), so firmware
@@ -159,26 +168,15 @@ the app's network access:
 
 - **Panel link (`kernel/hostlink.h`).** A TCP socket on `127.0.0.1:27042` served by the
   guest process owning the framebuffer (`backboardd`). Frames (when the picture changes, at
-  most 30 FPS on the CPU path) and panel power state go out; touches, button events, and
-  physical-keyboard keys come in. Serves multiple clients simultaneously (both the Android
-  app and `tools/panel.py`).
+  most 30 FPS on the CPU path), panel power state and the motion sensors' rates go out;
+  touches, button events and sensor samples come in. Serves multiple clients simultaneously
+  (both the Android app and `tools/panel.py`).
 - **Audio link.** A second TCP socket on `127.0.0.1:27043`. The driver in iOS's audio server
-  (`guest/audio/irun_audio.c`: an `AudioServerPlugIn` exposing one device named
+  (`guest/audio/idroid_audio.c`: an `AudioServerPlugIn` exposing one output device named
   `Speaker`, matching the firmware's built-in speaker routing) writes each mixed cycle to
-  `/dev/irun-audio` (a synthetic device exposed by `ikernel`), which streams 16-bit stereo
+  `/dev/idroid-audio` (a synthetic device exposed by `ikernel`), which streams 16-bit stereo
   48 kHz PCM to connected clients only while audio is playing. Everything above the driver
   (sessions, routing, volume, mixing) is unmodified iOS.
-- **Audio-in link.** A third TCP socket on `127.0.0.1:27044`, the other direction: the
-  Android app (`app/src/.../AudioRecordLink.java`, `RECORD_AUDIO`) sends what this
-  device's microphone hears — 16-bit mono 48 kHz PCM, the same 16-byte header first —
-  and the driver reads it from `/dev/irun-audio-in` as the device's input stream, so
-  Voice Memos, voice notes, dictation, and Siri hear the microphone. Where nothing has
-  arrived the cycle is silence, and samples the guest has not read are dropped, never
-  queued. The driver also writes the recording demand on the device (8 bytes, `IDAR`
-  then 1/0, when its input stream starts and stops); ikernel forwards it to the client,
-  which captures only while iOS records — so the Android microphone indicator is on
-  only while something in iOS records — and a client hears the demand as it stands when
-  it connects.
 
 ## Repository layout
 
@@ -198,15 +196,15 @@ the app's network access:
 | `tools/fwprep/` | firmware preparation (Go), on device and host alike: AEA/APFS extraction, shared cache (`cache.go`), IOKit registry (`registry.go`), Data volume (`data.go`), launchd job cache (`launchd.go`); built by `scripts/build-fwprep.sh` |
 | `tools/` | `panel.py` (panel and audio link client), `display-relay.c`, `gen_logo.py`, `gen_mig_names.py`, `gen_trap_names.py` |
 | `guest/audio/` | speaker driver loaded by iOS's audio server (built with the iOS SDK, `arm64e`) |
-| `guest/dns/` | IPv4 DNS bridge daemon (`irun-dns`) for `Network.framework` (`scripts/build-dns.sh`) |
-| `guest/installer/` | IPA installer and file delivery daemon inside iOS (`scripts/build-installer.sh`) |
+| `guest/dns/` | IPv4 DNS bridge daemon (`idroid-dns`) for `Network.framework` (`scripts/build-dns.sh`) |
+| `guest/installer/` | IPA installer daemon inside iOS (`scripts/build-installer.sh`) |
 | `gpu/` | hardware rendering: `gpu-host`, patches to `reims-vgpu` and `metal2vulkan`, Metal bundle compat stubs, device records, tests & perf scripts ([gpu/README.md](../gpu/README.md)) |
 | `app/` | the Android app (`dev.irun.panel`, plain Java + JNI) |
-| `scripts/` | build, run, boot, demo, test, and symbolication scripts; `device.sh` defines `IRUN_TARGET` (`shell` or `app`) |
+| `scripts/` | build, run, boot, demo, test, and symbolication scripts; `device.sh` defines `IDROID_TARGET` (`shell`, `app` or `local`) |
 | `tests/guest/` | self-checking test programs that run as iOS processes (built with the iOS SDK, `arm64e`) |
 | `tests/host/` | tests of `ikernel`'s own parts, run on the device |
 | `docs/` | developer documentation and GPU engineering notes |
-| `site/` | the website, [irun.run](https://irun.run/), published to GitHub Pages by `.github/workflows/site.yml` on pushes to `main` |
+| `site/` | the website, [idroid.run](https://idroid.run/), published to GitHub Pages by `.github/workflows/site.yml` on pushes to `main` |
 | `spikes/p0probe.c` | checks what a host allows (seccomp traps, PAuth keys, etc.) |
 | `work/` *(ignored)* | firmware, root file system, prepared cache; under `work/src`, Apple's open sources for reference (`kernel/gen/` was made from [xnu](https://github.com/apple-oss-distributions/xnu) at `xnu-12377.1.9`) and `reims-vgpu`/`metal2vulkan` working copies |
 | `build/` *(ignored)* | all build outputs |

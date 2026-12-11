@@ -33,12 +33,12 @@
 #include "trap.h"
 #include "vm.h"
 
-extern "C" void irun_signal_entry(int, siginfo_t*, void*);
+extern "C" void idroid_signal_entry(int, siginfo_t*, void*);
 
-namespace irun {
+namespace idroid {
 
 namespace {
-// Host-TLS mirror of this thread's ThreadHost so irun_enter_guest_regs can load
+// Host-TLS mirror of this thread's ThreadHost so idroid_enter_guest_regs can load
 // ThreadHost* into TPIDR_EL0 even when called from a regular host pthread stack.
 thread_local ThreadHost* g_tls_th = nullptr;
 }  // namespace
@@ -558,20 +558,20 @@ void dump_guest_threads(siginfo_t* si, ucontext_t* uc) {
 
 }  // namespace
 
-extern "C" ThreadHost* irun_thread_host_for_enter() {
+extern "C" ThreadHost* idroid_thread_host_for_enter() {
   // Always prefer host TLS (set in thread_prepare): calling current_thread() from a
   // regular bionic pthread stack could probe its guard page at (sp & ~(256KiB - 1)).
   if (g_tls_th) return g_tls_th;
   return current_thread();
 }
 
-extern "C" void irun_fast_svc_dispatch(ThreadHost* th, ucontext_t* uc) {
+extern "C" void idroid_fast_svc_dispatch(ThreadHost* th, ucontext_t* uc) {
   call_enter(th, uc);
   trap::dispatch(uc);
   call_leave(th, uc);
 }
 
-extern "C" void irun_signal_dispatch(int sig, siginfo_t* si, void* ctx) {
+extern "C" void idroid_signal_dispatch(int sig, siginfo_t* si, void* ctx) {
   auto* uc = static_cast<ucontext_t*>(ctx);
   uint64_t pc = uc->uc_mcontext.pc;
   if (sig == kDumpSignal) {
@@ -592,11 +592,11 @@ extern "C" void irun_signal_dispatch(int sig, siginfo_t* si, void* ctx) {
   if (sig == SIGSEGV && si->si_code == SEGV_ACCERR &&
       pc != reinterpret_cast<uint64_t>(si->si_addr) &&
       memobj::on_write_fault(reinterpret_cast<uint64_t>(si->si_addr))) return;
-  // A fault inside irun_guest_cas32 (unmapped or read-only guest memory): return -1.
+  // A fault inside idroid_guest_cas32 (unmapped or read-only guest memory): return -1.
   if ((sig == SIGSEGV || sig == SIGBUS) &&
-      pc >= reinterpret_cast<uint64_t>(irun_guest_cas32_fault_lo) &&
-      pc < reinterpret_cast<uint64_t>(irun_guest_cas32_fault_hi)) {
-    uc->uc_mcontext.pc = reinterpret_cast<uint64_t>(irun_guest_cas32_recover);
+      pc >= reinterpret_cast<uint64_t>(idroid_guest_cas32_fault_lo) &&
+      pc < reinterpret_cast<uint64_t>(idroid_guest_cas32_fault_hi)) {
+    uc->uc_mcontext.pc = reinterpret_cast<uint64_t>(idroid_guest_cas32_recover);
     return;
   }
   if (!vm::in_guest(pc)) {
@@ -604,7 +604,7 @@ extern "C" void irun_signal_dispatch(int sig, siginfo_t* si, void* ctx) {
     logf("ikernel: host fault signal %d pc %#llx lr %#llx addr %#llx (%s)", sig, (unsigned long long)pc,
          (unsigned long long)uc->uc_mcontext.regs[30],
          (unsigned long long)reinterpret_cast<uint64_t>(si->si_addr), g_exe_path);
-    // Host frame chain (symbolize with llvm-addr2line -e build/android/irun-kernel).
+    // Host frame chain (symbolize with llvm-addr2line -e build/android/ikernel).
     uint64_t fp = uc->uc_mcontext.regs[29];
     for (int i = 0; i < 12 && fp && !(fp & 7); ++i) {
       uint64_t f[2];
@@ -682,7 +682,7 @@ void probes_arm() {
 void install_signal_handlers() {
   isa_compat::init();
   struct sigaction sa{};
-  sa.sa_sigaction = reinterpret_cast<void (*)(int, siginfo_t*, void*)>(irun_signal_entry);
+  sa.sa_sigaction = reinterpret_cast<void (*)(int, siginfo_t*, void*)>(idroid_signal_entry);
   sa.sa_flags = SA_SIGINFO | SA_ONSTACK | SA_NODEFER;
   sigemptyset(&sa.sa_mask);
   for (int s : {SIGSYS, SIGSEGV, SIGBUS, SIGILL, SIGTRAP, SIGFPE})
@@ -709,4 +709,4 @@ void install_seccomp() {
     fatal("seccomp: %s", strerror(errno));
 }
 
-}  // namespace irun
+}  // namespace idroid

@@ -103,7 +103,7 @@ final class FirmwareInstall {
             ProcessBuilder b = new ProcessBuilder(libs + "/libfwprep.so", "install",
                     "-firmware", FirmwareDownload.dir(context).getPath(),
                     "-root", staging.getPath(),
-                    "-irun-kernel", libs + "/libirun-kernel.so",
+                    "-ikernel", libs + "/libikernel.so",
                     "-device", device.model)
                     .directory(home)
                     .redirectError(new File(home, "fwprep.log"));

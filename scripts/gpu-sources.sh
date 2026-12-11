@@ -14,7 +14,7 @@
 #                                 says of a working copy that is there whether it matches them
 #   scripts/gpu-sources.sh save   writes the working copies' changes back to gpu/patches (work
 #                                 on the sources there, then save and commit the patches)
-# IRUN_GPU_SRC names another directory than work/src.
+# IDROID_GPU_SRC names another directory than work/src.
 set -eu
 . "$(dirname "$0")/../gpu/env.sh"
 SOURCES="reims-vgpu https://github.com/steelbrain/reims-vgpu abc5591f05303feed659d4236edfdef15c03aec7

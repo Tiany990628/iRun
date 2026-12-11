@@ -10,7 +10,7 @@ while [ $n -gt 0 ] && [ $i -lt 20 ]; do
   for p in /proc/[0-9]*; do
     for t in "$p"/task/*; do
       case "$(readlink "$t/exe" 2>/dev/null)" in
-        */irun-kernel*) kill -9 "${p#/proc/}" 2>/dev/null; n=$((n + 1)); break ;;
+        */ikernel*) kill -9 "${p#/proc/}" 2>/dev/null; n=$((n + 1)); break ;;
       esac
     done
   done

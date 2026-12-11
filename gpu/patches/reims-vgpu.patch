@@ -7,7 +7,7 @@ index ba1d4bc6a4839a3c98bc788716b66bc841b96f60..7d4ee046c92798f98fb918a66342a423
  [profile.checked.package.objc2]
  debug-assertions = false
 +
-+# iRun: metal2vulkan from the working copy beside this one (work/src/metal2vulkan), the pinned
++# iDroid: metal2vulkan from the working copy beside this one (work/src/metal2vulkan), the pinned
 +# commit with the Android port's changes to the runtime.
 +[patch."https://github.com/steelbrain/metal2vulkan"]
 +metal2vulkan = { path = "../metal2vulkan/crates/metal2vulkan" }
@@ -927,22 +927,29 @@ index 7477f8adb5dc1dd6134519657285bd5543786e80..6de7cf8ff2e6dbe34f58860ca74472a3
  
  # On Windows the OS services are this crate's own (`os/windows.rs`): threads, clocks, and the
 diff --git a/crates/reims-vgpu-vulkan/build.rs b/crates/reims-vgpu-vulkan/build.rs
-index 9ea16b9d2fb80b856049b9919a3f3d7295e0eb3b..c17208ae305a316910c6a6e8caaa7cabc43a86c2 100644
+index 9ea16b9d2fb80b856049b9919a3f3d7295e0eb3b..0fd777f6ecd1ca5746d8cc03d9b8f1a34f593a2f 100644
 --- a/crates/reims-vgpu-vulkan/build.rs
 +++ b/crates/reims-vgpu-vulkan/build.rs
-@@ -239,8 +239,52 @@ fn main() -> Result<(), String> {
+@@ -239,8 +239,55 @@ fn main() -> Result<(), String> {
      }
      write_record(&steps, &out.join(RECORD))?;
      let dir = std::env::var_os("RVG_METALLIB_DIR");
 -    if !cfg!(target_os = "macos") {
 -        let dir = dir.map_or_else(|| manifest.join(COMMITTED), PathBuf::from);
-+    // iRun: a Mac without Apple's Metal compiler takes the committed metallibs as any other host
++    // iDroid: a Mac without Apple's Metal compiler takes the committed metallibs as any other host
 +    // does, whose record `copy_checked` holds to these sources, and `RVG_COMMITTED_METALLIBS` asks
 +    // for them by hand on a Mac that has one. An export is a build of Apple's compiler for the
 +    // record's sake, so neither answers it: the exporter would otherwise report success with
 +    // nothing written.
 +    println!("cargo:rerun-if-env-changed=RVG_COMMITTED_METALLIBS");
-+    if cfg!(target_os = "macos") {
++    let exporting = std::env::var_os("RVG_METALLIB_EXPORT").is_some();
++    // The variable is the opt-in and nothing else: set, it takes the committed metallibs whether
++    // or not a compiler is installed here, which a Mac that has both is told.
++    let opted_in = std::env::var_os("RVG_COMMITTED_METALLIBS").is_some() && !exporting;
++    // Opted in, nothing of this Mac's Xcode decides what is built, so none of it is watched: a
++    // kept target directory then stays fresh on another machine, where the compiler's path (a
++    // mount of its own since Xcode 26) or its time is another and would build the crate again.
++    if cfg!(target_os = "macos") && !opted_in {
 +        println!("cargo:rerun-if-env-changed=DEVELOPER_DIR");
 +        // The compiler a Mac would run is what this script decides from, and its own file is the
 +        // one path that names it without walking the Xcode tree: a selection that moves to an Xcode
@@ -956,10 +963,6 @@ index 9ea16b9d2fb80b856049b9919a3f3d7295e0eb3b..c17208ae305a316910c6a6e8caaa7cab
 +            println!("cargo:rerun-if-changed={}", compiler.display());
 +        }
 +    }
-+    let exporting = std::env::var_os("RVG_METALLIB_EXPORT").is_some();
-+    // The variable is the opt-in and nothing else: set, it takes the committed metallibs whether
-+    // or not a compiler is installed here, which a Mac that has both is told.
-+    let opted_in = std::env::var_os("RVG_COMMITTED_METALLIBS").is_some() && !exporting;
 +    if !cfg!(target_os = "macos") || opted_in {
 +        // `RVG_METALLIB_DIR` is a host's own directory and stays one wherever it is set; a Mac
 +        // never reads it (its builds compile), so on the opt-in path the committed set is the
@@ -985,7 +988,7 @@ index 9ea16b9d2fb80b856049b9919a3f3d7295e0eb3b..c17208ae305a316910c6a6e8caaa7cab
          return copy_checked(&steps, &dir, &out);
      }
      if dir.is_some() {
-@@ -482,6 +526,34 @@ fn xcrun_stdin(tool: &[&str], input: &Path, output: &Path) -> Result<(), String>
+@@ -482,6 +529,34 @@ fn xcrun_stdin(tool: &[&str], input: &Path, output: &Path) -> Result<(), String>
  }
  
  /// Runs `xcrun -sdk macosx <tool...> <input> -o <output>`, failing on a non-zero exit.
@@ -1946,7 +1949,7 @@ index c6f580b38d4c59dc0276d7805a0e8ccd854a147f..50ee1e64a812894fdd8c619f484e8c77
      let exe = std::env::current_exe().map_err(|e| format!("the process's executable: {e}"))?;
      let name = format!("{HELPER}{}", std::env::consts::EXE_SUFFIX);
      let program = exe.with_file_name(name);
-+    // iRun: an Android app's package unpacks an executable only where it is named as a
++    // iDroid: an Android app's package unpacks an executable only where it is named as a
 +    // library, so the helper is there under such a name.
 +    #[cfg(target_os = "android")]
 +    let program =
@@ -2127,10 +2130,75 @@ index 5e2eb41fb1e644af6c4068ca2bba1945c7d59c10..6be7e1ded2071f31d502a6b455cc931e
              };
              // SAFETY: the command's out pointers, `formats` of `*count` entries where given.
 diff --git a/crates/reims-vgpu-vulkan/src/rt_platform/texture.rs b/crates/reims-vgpu-vulkan/src/rt_platform/texture.rs
-index 32c07c5e29a1e2a20c79f2960cf88a68c7cc942b..1012851474a114cf091346ce97f9c98a72d78acc 100644
+index 32c07c5e29a1e2a20c79f2960cf88a68c7cc942b..7a76f39129c93f77022a395ded3728f15f7c3b2c 100644
 --- a/crates/reims-vgpu-vulkan/src/rt_platform/texture.rs
 +++ b/crates/reims-vgpu-vulkan/src/rt_platform/texture.rs
-@@ -1053,18 +1053,24 @@ pub(super) fn drawable(
+@@ -290,6 +290,11 @@ pub struct RtTexture {
+     options: u64,
+     /// The usage it answers (the module's docs).
+     usage: u64,
++    /// Whether its image is a two-plane YCbCr texture's planes alone, which hold no storage
++    /// view and no attachment whatever the descriptor declares (`metal2vulkan`'s
++    /// `new_ycbcr_texture`): a copy's write tracking reads it as sampled
++    /// ([`Self::shader_writes`]).
++    planes_alone: bool,
+     /// The descriptor's `protectionOptions`, 0 where none was set.
+     protection_options: u64,
+     /// Its index where it is one of the platform's own ([`OwnIndices`]), which its drop gives
+@@ -457,9 +462,10 @@ impl RtTexture {
+ 
+     /// Whether a shader can write it, bound to a slot: of shader-write or shader-atomic usage,
+     /// which `Unknown` answers too (the module's docs, "Answers"). rt makes a texture of no
+-    /// such usage with no storage usage, so no shader writes it (`super::copied`'s docs).
++    /// such usage with no storage usage, so no shader writes it (`super::copied`'s docs); a
++    /// two-plane YCbCr texture's planes hold none either, whatever its descriptor declares.
+     pub(super) fn shader_writes(&self) -> bool {
+-        self.usage & (USAGE_SHADER_WRITE | USAGE_SHADER_ATOMIC) != 0
++        self.usage & (USAGE_SHADER_WRITE | USAGE_SHADER_ATOMIC) != 0 && !self.planes_alone
+     }
+ 
+     /// Makes it a tiled texture, taking its bytes as `tiled` says (`super::tiled`): once, as
+@@ -623,6 +629,7 @@ impl RtObj<RtTexture> {
+             device: self.device.clone_ref(),
+             options: self.options,
+             usage,
++            planes_alone: self.planes_alone,
+             protection_options: self.protection_options,
+             own,
+             purgeable: purgeable_state(),
+@@ -962,6 +969,15 @@ fn answered(
+         0 => UNKNOWN_ANSWERS,
+         usage => usage & !DROPPED,
+     };
++    // A two-plane YCbCr texture is made as its planes alone, whatever its descriptor declares:
++    // its image holds no storage view, so no shader writes it (metal2vulkan's
++    // `new_ycbcr_texture`, tiann/iDroid#193). The usage it answers keeps the descriptor's bits,
++    // as Metal's does; a copy's write tracking reads this instead.
++    let planes_alone = u32::try_from(desc.pixel_format)
++        .ok()
++        .and_then(|pf| metal2vulkan::metal::PixelFormat::try_from(pf).ok())
++        .and_then(crate::gpu::device::plane_facts_taken)
++        == Some(crate::gpu::device::PlaneFacts::YCbCr);
+     if let Err(error) = &made {
+         let what = TextureDetail { desc, options };
+         super::unbuilt::refusal_detail(sel, error, Some(&what));
+@@ -974,6 +990,7 @@ fn answered(
+         device: device.clone_ref(),
+         options: tracked(options),
+         usage,
++        planes_alone,
+         protection_options: desc.protection_options.unwrap_or(0),
+         own,
+         purgeable: purgeable_state(),
+@@ -1040,6 +1057,7 @@ pub(super) fn drawable(
+         device: device.clone_ref(),
+         options: tracked(STORAGE_PRIVATE),
+         usage: USAGE_RENDER_TARGET,
++        planes_alone: false,
+         protection_options: 0,
+         own,
+         purgeable: purgeable_state(),
+@@ -1053,18 +1071,24 @@ pub(super) fn drawable(
      drawable
  }
  
@@ -2981,7 +3049,7 @@ index 7ea083f62e0a7d67cd9dd20f03836960b964f6e3..88ac7d9602b0ae84dfe446dc1ae63021
          }
      }
  
-+    /// iRun: whether every event wait of the op stream `ops` is for a value its event holds
++    /// iDroid: whether every event wait of the op stream `ops` is for a value its event holds
 +    /// already: each a shared event's, whose value is read here. An event of the queue's own
 +    /// (its value is the GPU's alone) or one the host refused counts as not reached.
 +    fn waits_reached(&self, ops: &[u8]) -> bool {
@@ -3005,7 +3073,7 @@ index 7ea083f62e0a7d67cd9dd20f03836960b964f6e3..88ac7d9602b0ae84dfe446dc1ae63021
 +        let Some((m, ops, take)) = parsed else {
              return Ok(Err(DecodeError::Malformed));
          };
-+        // iRun: whether it waits for an event's value the event does not hold yet. A wait for
++        // iDroid: whether it waits for an event's value the event does not hold yet. A wait for
 +        // a value a shared event holds already waits for nothing: the buffer gets its records
 +        // at its take and holds its queue for nothing, as one with no wait does. (A
 +        // compositor's frame waits for its surface to be off the glass, which it mostly is by
@@ -3818,7 +3886,7 @@ index 8d27d877b61a70b4aad2a575c65702fc526dc4ef..e485c0c77937b7360d7e4e4c0a712440
  #import "RgfxUnsupported.h"
  #import "RgfxUploads.h"
  
-@@ -1939,6 +1940,9 @@ @implementation RgfxCmdBuffer {
+@@ -1939,6 +1940,9 @@ enum RgfxStage : unsigned {
  	// names leaves the host before it runs, as Metal's buffer with retained references keeps what
  	// it encodes.
  	RgfxKept _kept;
@@ -3828,7 +3896,7 @@ index 8d27d877b61a70b4aad2a575c65702fc526dc4ef..e485c0c77937b7360d7e4e4c0a712440
  	// The IOSurface copies this buffer writes, written back to their surfaces' pages
  	// when it completes (RgfxIOSurface.h).
  	std::vector<std::shared_ptr<void>> _surfaceWrites;
-@@ -2145,6 +2149,7 @@ - (void)rgfxEndAtSecondEncoder:(const char *)maker
+@@ -2145,6 +2149,7 @@ enum RgfxStage : unsigned {
  	if (programmed && !rgfxTakesSamplePositions(self.device, positions))
  		return nil;
  	noteRenderPassWrites(_encoder, renderPassDescriptor);
@@ -3836,7 +3904,7 @@ index 8d27d877b61a70b4aad2a575c65702fc526dc4ef..e485c0c77937b7360d7e4e4c0a712440
  	RgfxRenderPassVisibility visibility;
  	const bool visible = fillVisibility(_encoder, renderPassDescriptor, &visibility);
  	RgfxRenderPassRateMap rateMap;
-@@ -2281,6 +2286,7 @@ - (void)rgfxEncodeVideoSession:(uint64_t)session
+@@ -2281,6 +2286,7 @@ enum RgfxStage : unsigned {
  	if (programmed && !rgfxTakesSamplePositions(self.device, positions))
  		return nil;
  	noteRenderPassWrites(_encoder, renderPassDescriptor);
@@ -3844,7 +3912,7 @@ index 8d27d877b61a70b4aad2a575c65702fc526dc4ef..e485c0c77937b7360d7e4e4c0a712440
  	RgfxRenderPassVisibility visibility;
  	const bool visible = fillVisibility(_encoder, renderPassDescriptor, &visibility);
  	RgfxRenderPassRateMap rateMap;
-@@ -2344,6 +2350,14 @@ - (void)commit
+@@ -2344,6 +2350,14 @@ enum RgfxStage : unsigned {
  	// so whichever thread posts this buffer (rgfxPost, after _readyToPost's release) posts the
  	// held first (RgfxSerializer::postHeldCreates, publishVia).
  	std::atomic_thread_fence(std::memory_order_acquire);
@@ -3882,7 +3950,7 @@ index 4b20e9f0f96aa9b6a932790f675fae31be94e330..360720083235cd9958f8456d9db70331
 +// -[AGXG14FamilyDevice featureProfile], read from the iPhone14,7 firmware's shared cache). iOS's
 +// Metal has limits for the Apple GPUs' profiles alone (0 to 13 in 27.2.1's -[_MTLDevice
 +// initLimits]) and none for the x86 Macs': under 10002 its initLimits ends the process at
-+// "_limits.maxColorAttachments > 0" (measured under iRun, 2026-12-08).
++// "_limits.maxColorAttachments > 0" (measured under iDroid, 2026-12-08).
 +constexpr uint64_t kIPhoneA15 = 9;
 +
 +// The profile the device answers. On macOS: the x86 Macs' that the guest's Metal knows, 10002
@@ -3946,7 +4014,7 @@ index 943fc9c8253171c039a06946db1c59fc59b59658..8d671cd98656334425c20d0263b87cc0
  
  #include <cstdio>
  #include <mutex>
-@@ -120,6 +122,38 @@ void noteNil(const char *creator, const char *cause, const std::string &asked)
+@@ -120,6 +122,38 @@ const char *noCopyCause(NSUInteger length, NSUInteger maxLength)
  
  } // namespace
  
@@ -3985,7 +4053,7 @@ index 943fc9c8253171c039a06946db1c59fc59b59658..8d671cd98656334425c20d0263b87cc0
  @implementation RgfxMetalDevice (Resources)
  
  // --- buffers -----------------------------------------------------------------
-@@ -297,6 +331,11 @@ @implementation RgfxMetalDevice (Resources)
+@@ -297,6 +331,11 @@ const char *noCopyCause(NSUInteger length, NSUInteger maxLength)
  {
  	// A diagnostic of an ask for protection options; the make answers as without them.
  	rgfxNoteProtectionAsk(RgfxProtectionMake::surfaceTexture, descriptor);
@@ -3997,7 +4065,7 @@ index 943fc9c8253171c039a06946db1c59fc59b59658..8d671cd98656334425c20d0263b87cc0
  	// Where Metal ends the process, so does the bundle, sending nothing; else over this
  	// process's copy of the plane in the device region, synced with the surface's pages
  	// (RgfxIOSurface.h).
-@@ -394,6 +433,61 @@ @implementation RgfxMetalDevice (Resources)
+@@ -394,6 +433,61 @@ const char *noCopyCause(NSUInteger length, NSUInteger maxLength)
  	                                bytesPerRow:bytesPerRow];
  }
  
@@ -4063,7 +4131,7 @@ diff --git a/guest/bundle/src/RgfxMetalDevice.mm b/guest/bundle/src/RgfxMetalDev
 index 968d6e463b04669349f1774467dbc0ede0df1608..fa4b61b0c7ebebfb74d5d92cbc58808da060e23e 100644
 --- a/guest/bundle/src/RgfxMetalDevice.mm
 +++ b/guest/bundle/src/RgfxMetalDevice.mm
-@@ -2160,7 +2160,11 @@ - (BOOL)supportsPlacementSparse
+@@ -2160,7 +2160,11 @@ static NSString *rgfxHostNameOf(const RgfxCaps &caps)
  - (BOOL)supportsFamily:(MTLGPUFamily)gpuFamily
  {
  	// By raw value: the blob lists every family of the host's SDK and -1009, the device-info
@@ -4076,7 +4144,7 @@ index 968d6e463b04669349f1774467dbc0ede0df1608..fa4b61b0c7ebebfb74d5d92cbc58808d
  	return _caps.supportsFamily(static_cast<int64_t>(gpuFamily));
  }
  
-@@ -2175,6 +2179,9 @@ - (BOOL)rgfxAppleRules
+@@ -2175,6 +2179,9 @@ static NSString *rgfxHostNameOf(const RgfxCaps &caps)
  
  - (BOOL)supportsFeatureSet:(MTLFeatureSet)featureSet
  {
@@ -4086,7 +4154,7 @@ index 968d6e463b04669349f1774467dbc0ede0df1608..fa4b61b0c7ebebfb74d5d92cbc58808d
  	return _caps.supportsFeatureSet(static_cast<uint64_t>(featureSet));
  }
  
-@@ -2736,13 +2743,14 @@ - (id)newResourceGroupFromResources:(const id<MTLResource> _Nonnull *)resources
+@@ -2736,13 +2743,14 @@ static NSString *rgfxHostNameOf(const RgfxCaps &caps)
  	return nil;
  }
  

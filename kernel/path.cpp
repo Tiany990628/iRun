@@ -2,6 +2,7 @@
 
 #include "path.h"
 
+#include <cstdio>
 #include <cstdlib>
 
 #include <cstring>
@@ -11,7 +12,7 @@
 #include "darwin.h"
 #include "log.h"
 
-namespace irun::path {
+namespace idroid::path {
 namespace {
 
 char g_root[kMax];
@@ -137,4 +138,4 @@ int resolve(const char* guest, bool follow_last, char* host_out, char* guest_out
   return 0;
 }
 
-}  // namespace irun::path
+}  // namespace idroid::path

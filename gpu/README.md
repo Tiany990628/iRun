@@ -52,7 +52,13 @@ Besides the device and build requirements ([README.md](../README.md),
   features as it starts). Tested on Adreno 840 (Qualcomm's driver, Vulkan 1.4.295,
   Android 16), ARM Mali-G715 (Google Pixel 9a / Tensor G4, driver `v1.r54p3`, Vulkan
   1.4.343), and ARM Mali-G2 Ultra NX MC12 (MediaTek MT6995 / Dimensity 9600 Pro, driver
-  `v1.r56p0`, Android 17);
+  `v1.r56p0`, Android 17). A watch's system draws with less: where no driver's device is
+  over the floor, the app starts its host once more under the small floor
+  (`M2V_SMALL_FLOOR`; floor.rs, `small`: `shaderOutputLayer` not required, compute
+  workgroups of 512), and the GPU then draws for the apps alone, the window server
+  compositing on the CPU (`--gpu-not backboardd`, with fwprep's `idroid-restore-apps`).
+  Tested on ARM Mali-G78 (Google Pixel 6 / Tensor, driver `v1.r54p3`), which a phone's
+  system cannot use (it blends into `R32Float`);
 - [rustup](https://rustup.rs). The reims-vgpu working copy names its toolchain (a dated
   nightly, installed on first use); that toolchain needs the Android target:
   `rustup target add aarch64-linux-android` run inside `work/src/reims-vgpu`.
@@ -74,7 +80,7 @@ which here only connects.
 
 Where the device's own driver is below the floor and the package carries Turnip
 (`scripts/build-gpu.sh driver`: Mesa's driver for the Adreno 6xx and 7xx, libadrenotools'
-hooks and `libirun_vulkan.so`, which `build-apk.sh` packs as native libraries), the host
+hooks and `libidroid_vulkan.so`, which `build-apk.sh` packs as native libraries), the host
 is started again with `--driver` on the package's library directory, and Turnip draws:
 the Adreno 740's case ([docs/gpu/adreno-740-turnip.md](../docs/gpu/adreno-740-turnip.md)).
 `files/gpu-driver` keeps which driver the last host took a device with, tried first at
@@ -98,7 +104,9 @@ compiler to run (`xcrun: unable to find utility "metal"`); `RVG_COMMITTED_METALL
 environment takes the metallibs committed in the working copy instead, the path a Linux host always
 takes, whose record is checked against these sources the same way. It is the opt-in and nothing else:
 a Mac whose Xcode has a compiler that runs takes the committed metallibs too when the variable is
-set, and the build says so, because those are the ones it then links.
+set, and the build says so, because those are the ones it then links. The APK workflow sets it:
+with it the build script watches nothing of Xcode's, so the target directory the workflow keeps
+between runs is not built again on each runner.
 
 ## The development boot
 
@@ -109,17 +117,17 @@ scripts/build.sh                # ikernel
 scripts/build-apk.sh            # the app (its package carries the display's relay)
 
 export ANDROID_SERIAL=...       # the phone
-adb install -r build/apk/irun.apk
+adb install -r build/apk/idroid.apk
 scripts/boot-gpu.sh             # scripts/boot-gpu.sh stop
 adb shell am start -n dev.irun.panel/.MainActivity
 ```
 
 `boot-gpu.sh` expects the device as `scripts/boot.sh` leaves it (the root file system in
-`/data/local/tmp/irun/root`, the registry, a Data volume): a second copy of the
+`/data/local/tmp/idroid/root`, the registry, a Data volume): a second copy of the
 firmware beside the app's, 28 GB. The app must not be booting iOS itself: it shows this
 system's frames when it is opened after the boot and has no firmware of its own
 (`scripts/demo.sh` not run on this device). A device with the app's firmware alone needs
-none of this: the tests and the measurements below take the app's (`IRUN_TARGET=app`).
+none of this: the tests and the measurements below take the app's (`IDROID_TARGET=app`).
 
 What the boot switches off, and why, is in `scripts/boot-gpu.sh`: Core Animation's
 precompiled pipelines, compressed images and compute blurs (it blurs with render passes),
@@ -137,7 +145,7 @@ scripts/test-gpu.sh --script gpu/tests/kill.sh         # killed at points of its
 ```
 
 `test-gpu.sh` runs a program with a host of its own (its own socket and directory), this
-build's, beside whatever system runs on the device. With `IRUN_TARGET=app` in the
+build's, beside whatever system runs on the device. With `IDROID_TARGET=app` in the
 environment it does so on the app's firmware and as the app's user: ikernel, the host and
 the library go to the app's `files/dev` and run from there, so the package is not
 involved and a change needs no new one. The Metal bundle is the root's, shared with the
@@ -179,8 +187,8 @@ gpu/perf/drag.sh                # Home Screen pages; `drag.sh settings` scrolls 
                                 # `flick` flings the pages, `ends` flings past the last and first
 ```
 
-All three take `IRUN_TARGET`: with `app`, `boot-wait.sh` has the app boot its own
-system anew (the frame log through `files/irun-kernel.args`, for that boot), and the other
+All three take `IDROID_TARGET`: with `app`, `boot-wait.sh` has the app boot its own
+system anew (the frame log through `files/ikernel.args`, for that boot), and the other
 two read the app's log and processes.
 
 `drag.sh` prints ikernel's swaps a second and the frames on the glass. It needs root on
@@ -215,14 +223,14 @@ one per line, which replaces the host's `-v` for that boot.
 
 ## Finding out what happens
 
-- `adb shell kill -USR1 $(adb shell cat /data/local/tmp/irun-gpu/host.pid)`: the host's
+- `adb shell kill -USR1 $(adb shell cat /data/local/tmp/idroid-gpu/host.pid)`: the host's
   rings, queues, each buffer's operations, the display's events and the surfaces, into
   `host.log`. `-USR2`: every thread's frames; one at a time (sampled every 130 ms, it
   ended the host once). The app's host: `adb shell run-as dev.irun.panel sh -c 'kill
   -USR1 $(pidof libgpuhost.so)'`, into `files/gpu-host.log`.
 - `adb shell kill -30 PID`: a guest process's threads, into `boot.log`
   ([docs/development.md](../docs/development.md)); the app's, as the app's user, into
-  `files/irun-kernel.log`.
+  `files/ikernel.log`.
 - `HOST_ENV='REIMS_VGPU_LOG=warn,reims_vgpu::trip=debug'`: the library's own times for
   each stage of a command buffer (it costs frame rate).
 - `ikernel --log frames`: besides the swaps, the calls made to the host a second, with

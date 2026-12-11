@@ -11,7 +11,7 @@
 #pragma once
 #include <cstdint>
 
-namespace irun::memobj {
+namespace idroid::memobj {
 
 // Creates the shared table (first process, before any fork).
 void init();
@@ -56,4 +56,4 @@ void reset_lock_after_fork();
 // temporarily write-protected for CoW). O(1) fast exit when no CoW mappings exist.
 int logical_prot(uint64_t addr, int host_prot);
 
-}  // namespace irun::memobj
+}  // namespace idroid::memobj

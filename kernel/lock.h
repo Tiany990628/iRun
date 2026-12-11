@@ -13,7 +13,7 @@
 
 #include "log.h"
 
-namespace irun {
+namespace idroid {
 
 inline long futex_call(void* addr, int op, int val, const struct timespec* ts = nullptr) {
   return syscall(SYS_futex, addr, op, val, ts, nullptr, 0);
@@ -54,4 +54,4 @@ struct Hold {
   Lock& l_;
 };
 
-}  // namespace irun
+}  // namespace idroid

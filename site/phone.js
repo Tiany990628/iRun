@@ -1,4 +1,4 @@
-// The phone in the hero: iDroid's boot animation (irun-boot.svg, the one the app shows), then
+// The phone in the hero: iDroid's boot animation (idroid-boot.svg, the one the app shows), then
 // a small iOS 26 to play with: the lock screen, the Home Screen, sixteen apps, Control Center
 // and the frame's side buttons. Without this file the page shows the boot picture in the HTML.
 //
@@ -14,7 +14,7 @@
   if (!screen || !screen.animate || !window.PointerEvent) return;
   var root = document.documentElement, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   var replay = document.querySelector(".replay");
-  // irun-boot.svg (tools/gen_logo.py) tells its story by 3.7 s and blinks at 3.95 s; after
+  // idroid-boot.svg (tools/gen_logo.py) tells its story by 3.7 s and blinks at 3.95 s; after
   // that the robot only waits, as the app's does for iOS, until the loop goes dark at 8.4 s.
   // The page plays up to END, at its own pace, by setting the SVG's clock each frame, and the
   // cover fades out with the robot on it.
@@ -314,7 +314,7 @@
       '<div class="dock gl">' + DOCK.map(icon).join("") + '</div><button class="done gl" type="button">' + T.done + "</button></div>" +
       '<div class="win" hidden></div>' +
       '<div class="lock"><p class="lk-date"></p><p class="lk-time"></p>' +
-      '<div class="lk-note gl"><img src="irun-logo.svg" alt=""><div><b>' + T.notice[0] + "</b><span>" + T.notice[1] + "</span></div><em>" + T.now + "</em></div>" +
+      '<div class="lk-note gl"><img src="idroid-logo.svg" alt=""><div><b>' + T.notice[0] + "</b><span>" + T.notice[1] + "</span></div><em>" + T.now + "</em></div>" +
       '<div class="lk-foot"><button class="lk-btn gl" type="button" data-k="torch" aria-label="Flashlight">' + ic("torch") + '</button><span class="lk-hint">' + T.open +
       '</span><button class="lk-btn gl" type="button" data-app="camera" aria-label="' + T.apps.camera + '">' + ic("camera") + "</button></div></div>" +
       '<div class="cc" hidden><div class="ccg">' +
@@ -360,7 +360,7 @@
     os.querySelectorAll(".art").forEach(function (e) { e.classList.toggle("pause", !st.play); e.style.backgroundImage = art(st.track); });
     ink(); progress();
   }
-  function art(i) { return ['url("irun-logo.svg")', "linear-gradient(135deg,#0A84FF,#5E5CE6 60%,#BF5AF2)", "linear-gradient(135deg,#FF9F0A,#FF375F)"][i]; }
+  function art(i) { return ['url("idroid-logo.svg")', "linear-gradient(135deg,#0A84FF,#5E5CE6 60%,#BF5AF2)", "linear-gradient(135deg,#FF9F0A,#FF375F)"][i]; }
   function progress() {
     var n = LENGTHS[st.track];
     os.querySelectorAll(".mprog i").forEach(function (e) { e.style.width = st.pos / n * 100 + "%"; });
@@ -422,7 +422,7 @@
   var SP = {
     general: function (bd) { bd.innerHTML = grp([cell(T.set.about, "", { go: "about" }), cell(T.set.update, "", { go: "update" })]); },
     about: function (bd) { bd.innerHTML = grp(T.set.info.map(function (r) { return cell(r[0], "<em>" + esc(r[1]) + "</em>"); })); },
-    update: function (bd) { bd.innerHTML = '<div class="upd"><img src="irun-logo.svg" alt=""><b>iOS 27.2.1</b><span>' + T.set.upToDate + "</span></div>"; },
+    update: function (bd) { bd.innerHTML = '<div class="upd"><img src="idroid-logo.svg" alt=""><b>iOS 27.2.1</b><span>' + T.set.upToDate + "</span></div>"; },
     display: function (bd) {
       bd.innerHTML = grp(["<li>" + ic("bright", "chev") + '<input class="rng" type="range" min="0" max="100" aria-label="' + T.set.bright + '">' + ic("bright", "chev") + "</li>"]) +
         grp([cell(T.set.rate[0], "<em>" + T.set.rate[1] + "</em>")], T.set.rateFoot);
@@ -491,7 +491,7 @@
       pick(today);
     },
     photos: function (bd) {
-      var all = st.shots.concat(['url("irun-logo.svg")', 'url("irun-boot.svg")'], TILES, TILES.slice().reverse());
+      var all = st.shots.concat(['url("idroid-logo.svg")', 'url("idroid-boot.svg")'], TILES, TILES.slice().reverse());
       bd.innerHTML = '<h3 class="lt">' + T.apps.photos + '</h3><div class="tiles">' + all.map(function (t) { return '<button type="button" style=\'background-image:' + t + "'></button>"; }).join("") + "</div>";
       bd.parentNode.insertAdjacentHTML("beforeend", '<div class="seg gl lite">' + T.photoTabs.map(function (n, i) { return '<button type="button"' + (i ? "" : ' class="on"') + ">" + n + "</button>"; }).join("") + "</div>");
       var view = h("div", "view", "<i></i>"); view.hidden = true; bd.parentNode.appendChild(view);
@@ -542,7 +542,7 @@
       };
     },
     safari: function (bd) {
-      bd.innerHTML = '<div class="site"><img src="irun-logo.svg" alt=""><h4>' + T.web[0] + "</h4><p>" + T.web[1] + '</p><a href="#requirements">' + T.web[2] + " →</a></div>";
+      bd.innerHTML = '<div class="site"><img src="idroid-logo.svg" alt=""><h4>' + T.web[0] + "</h4><p>" + T.web[1] + '</p><a href="#requirements">' + T.web[2] + " →</a></div>";
       bd.parentNode.insertAdjacentHTML("beforeend", '<div class="sbar"><button class="gl" type="button" aria-label="Back">' + ic("back") + '</button><span class="url gl">' + ic("lock") + 'idroid.run</span><button class="gl" type="button" aria-label="More">' + ic("more") + "</button></div>");
     },
     messages: function (bd) {
@@ -602,8 +602,8 @@
     store: function (bd) {
       var S = T.store, d = new Date();
       bd.innerHTML = '<p class="dt">' + d.toLocaleDateString(loc(), { weekday: "long", month: "long", day: "numeric" }) + '</p><h3 class="lt">' + S.today + "</h3>" +
-        '<div class="aod"><div class="aod-art"><img src="irun-logo.svg" alt=""><p>' + S.tag + "</p><h4>iDroid</h4></div>" +
-        '<div class="aod-row"><img src="irun-logo.svg" alt=""><div><b>iDroid</b><span>' + S.sub + '</span></div><button class="get" type="button"></button></div></div>';
+        '<div class="aod"><div class="aod-art"><img src="idroid-logo.svg" alt=""><p>' + S.tag + "</p><h4>iDroid</h4></div>" +
+        '<div class="aod-row"><img src="idroid-logo.svg" alt=""><div><b>iDroid</b><span>' + S.sub + '</span></div><button class="get" type="button"></button></div></div>';
       bd.parentNode.insertAdjacentHTML("beforeend", tabs(S.tabs, ["today", "games", "stack", "search"]));
       var get = bd.querySelector(".get");
       function draw() { get.className = "get" + (st.got === 1 ? " busy" : ""); get.innerHTML = st.got === 1 ? "<i></i>" : st.got ? S.open : S.get; }
@@ -770,7 +770,7 @@
 
   // ---------- boot ----------
   var svgText = null, run = 0;
-  var svgReady = window.fetch ? fetch("irun-boot.svg").then(function (r) { return r.ok ? r.text() : null; }).catch(function () { return null; }) : Promise.resolve(null);
+  var svgReady = window.fetch ? fetch("idroid-boot.svg").then(function (r) { return r.ok ? r.text() : null; }).catch(function () { return null; }) : Promise.resolve(null);
   svgReady.then(function (t) { svgText = t; });
   function boot() {
     var mine = ++run;
@@ -796,7 +796,7 @@
         })();
       } else {
         // Without an inline SVG the picture runs at its own pace; it is cut off at BOOT.
-        if (!s) artEl.innerHTML = '<img src="irun-boot.svg?' + mine + '" alt="">';
+        if (!s) artEl.innerHTML = '<img src="idroid-boot.svg?' + mine + '" alt="">';
         setTimeout(function () { ready(mine, true); }, BOOT);
       }
     });

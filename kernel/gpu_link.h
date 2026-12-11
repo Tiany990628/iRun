@@ -12,7 +12,7 @@
 #pragma once
 #include <cstdint>
 
-namespace irun::gpulink {
+namespace idroid::gpulink {
 
 inline constexpr uint32_t kMagic = 0x4b4c4749;  // "IGLK"
 inline constexpr uint32_t kScalars = 16;
@@ -108,4 +108,4 @@ struct Reply {
   uint64_t out[kScalars];
 };
 
-}  // namespace irun::gpulink
+}  // namespace idroid::gpulink

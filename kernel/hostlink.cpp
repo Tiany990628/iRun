@@ -17,8 +17,11 @@
 
 #include <atomic>
 #include <cerrno>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include <string>
 #ifdef __aarch64__
 #include <arm_neon.h>
 #endif
@@ -28,7 +31,7 @@
 #include "battery.h"
 #include "log.h"
 
-namespace irun::hostlink {
+namespace idroid::hostlink {
 
 static pid_t g_audio_owner = 0;  // the process that opened the speaker (audiomxd)
 int g_port = kDefaultPort;
@@ -42,6 +45,9 @@ constexpr uint32_t kKeyMagic = 0x594b4449;    // 'IDKY'
 constexpr uint32_t kWheelMagic = 0x52434449;  // 'IDCR'
 constexpr uint32_t kTimeMagic = 0x4d544449;   // 'IDTM'
 constexpr uint32_t kNoPicturesMagic = 0x504e4449;  // 'IDNP'
+constexpr uint32_t kSensorRateMagic = 0x52534449;  // 'IDSR'
+constexpr uint32_t kSensorMagic = 0x4e534449;      // 'IDSN'
+constexpr uint32_t kDeviceMotionMagic = 0x4d444449;  // 'IDDM'
 
 pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 pthread_cond_t g_cond = PTHREAD_COND_INITIALIZER;
@@ -50,6 +56,7 @@ uint32_t g_host_changes = 0;  // those of pictures the GPU's host shows itself (
 std::atomic<bool (*)(Picture*)> g_scanout_lock{nullptr};
 std::atomic<void (*)()> g_scanout_unlock{nullptr};
 bool g_power = true;
+uint32_t g_sensor_us[kSensors + 1] = {};  // by Sensor: how often iOS wants its samples, 0 none (under g_lock)
 // A client of the panel link: the app that shows the panel, a tool beside it (tools/panel.py).
 struct PanelClient {
   int fd;
@@ -67,6 +74,18 @@ bool write_all(int fd, const void* p, size_t n) {
     if (w <= 0) return false;
     b += w;
     n -= static_cast<size_t>(w);
+  }
+  return true;
+}
+
+bool read_all(int fd, void* p, size_t n) {
+  uint8_t* b = static_cast<uint8_t*>(p);
+  while (n) {
+    ssize_t r = recv(fd, b, n, 0);
+    if (r < 0 && errno == EINTR) continue;
+    if (r <= 0) return false;
+    b += r;
+    n -= static_cast<size_t>(r);
   }
   return true;
 }
@@ -100,6 +119,20 @@ void* touch_main(void* arg) {
     } else if (magic == kTimeMagic) {
       memcpy(&at, &w[0], 8);
       continue;
+    } else if (magic == kSensorMagic) {
+      in.kind = Input::kSensor;
+      in.a = w[0];
+      memcpy(&in.x, &w[1], 4);
+      memcpy(&in.y, &w[2], 4);
+      memcpy(&in.z, &w[3], 4);
+      in.time_ns = at;
+    } else if (magic == kDeviceMotionMagic) {
+      uint8_t rest[28];
+      if (!read_all(fd, rest, sizeof rest)) break;
+      in.kind = Input::kDeviceMotion;
+      memcpy(in.motion, w, 16);
+      memcpy(in.motion + 4, rest, 24);
+      in.time_ns = at;
     } else if (magic == kKeyMagic) {
       in.kind = Input::kKey;
       in.a = w[0] << 16 | (w[1] & 0xffff);
@@ -220,21 +253,34 @@ void* serve_client(void* arg) {
   std::vector<uint8_t> out;
   uint64_t sent_hash = 0, scanned_at = 0;
   int sent_power = -1;
+  uint32_t sent_sensor_us[kSensors + 1] = {};  // a new client samples nothing
+  auto sensor_changed = [&]() {
+    for (int s = 1; s <= kSensors; ++s)
+      if (sent_sensor_us[s] != g_sensor_us[s]) return s;
+    return 0;
+  };
   while (true) {
     uint32_t hdr[4] = {};
     pthread_mutex_lock(&g_lock);
-    while (!client.gone && g_changes == seen && sent_power == g_power) pthread_cond_wait(&g_cond, &g_lock);
+    while (!client.gone && g_changes == seen && sent_power == g_power && !sensor_changed())
+      pthread_cond_wait(&g_cond, &g_lock);
     bool gone = client.gone;
     bool power_changed = !gone && sent_power != g_power;
+    const int sensor = gone || power_changed ? 0 : sensor_changed();
     if (power_changed) {
       sent_power = g_power;
       hdr[0] = kPowerMagic;
       hdr[1] = g_power;
       hdr[2] = static_cast<uint32_t>(g_refresh_hz);
+    } else if (sensor) {
+      sent_sensor_us[sensor] = g_sensor_us[sensor];
+      hdr[0] = kSensorRateMagic;
+      hdr[1] = static_cast<uint32_t>(sensor);
+      hdr[2] = g_sensor_us[sensor];
     }
     pthread_mutex_unlock(&g_lock);
     if (gone) break;
-    if (power_changed) {
+    if (power_changed || sensor) {
       if (!write_all(fd, hdr, sizeof hdr)) break;
       continue;
     }
@@ -266,21 +312,35 @@ void* serve_client(void* arg) {
   return nullptr;
 }
 
+in_addr_t panel_bind_addr(const char** label) {
+  const char* env = getenv("IDROID_PANEL_BIND");
+  if (env && *env) {
+    in_addr a{};
+    if (inet_pton(AF_INET, env, &a) == 1) {
+      if (label) *label = env;
+      return a.s_addr;
+    }
+  }
+  if (label) *label = "127.0.0.1";
+  return htonl(INADDR_LOOPBACK);
+}
+
 void* listen_main(void*) {
   int ls = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
   int one = 1;
   setsockopt(ls, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+  const char* bind_label = "127.0.0.1";
   sockaddr_in sa{};
   sa.sin_family = AF_INET;
   sa.sin_port = htons(static_cast<uint16_t>(g_port));
-  sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  sa.sin_addr.s_addr = panel_bind_addr(&bind_label);
   if (ls < 0 || bind(ls, reinterpret_cast<sockaddr*>(&sa), sizeof sa) != 0 || listen(ls, 4) != 0) {
     // Another process has the panel (a second framebuffer client), or no network.
-    logf("ikernel: panel link: cannot listen on 127.0.0.1:%d: errno %d", g_port, errno);
+    logf("ikernel: panel link: cannot listen on %s:%d: errno %d", bind_label, g_port, errno);
     if (ls >= 0) close(ls);
     return nullptr;
   }
-  logf("ikernel: panel link on 127.0.0.1:%d", g_port);
+  logf("ikernel: panel link on %s:%d", bind_label, g_port);
   while (true) {
     int fd = accept4(ls, nullptr, nullptr, SOCK_CLOEXEC);
     if (fd < 0) {
@@ -370,7 +430,6 @@ void* battery_main(void*) {
 // ---- the speaker ----
 
 constexpr uint32_t kAudioMagic = 0x55414449;  // 'IDAU'
-constexpr uint32_t kMicDemandMagic = 0x52414449;  // 'IDAR'
 
 // What the guest's driver writes to `in` (one record per write), out to the socket's
 // client. Ends when the guest has closed the device.
@@ -381,16 +440,17 @@ void* audio_main(void* arg) {
     ls = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
     int one = 1;
     setsockopt(ls, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+    const char* bind_label = "127.0.0.1";
     sockaddr_in sa{};
     sa.sin_family = AF_INET;
     sa.sin_port = htons(static_cast<uint16_t>(g_port + 1));
-    sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    sa.sin_addr.s_addr = panel_bind_addr(&bind_label);
     if (ls < 0 || bind(ls, reinterpret_cast<sockaddr*>(&sa), sizeof sa) != 0 || listen(ls, 1) != 0) {
-      logf("ikernel: audio link: cannot listen on 127.0.0.1:%d: errno %d", g_port + 1, errno);
+      logf("ikernel: audio link: cannot listen on %s:%d: errno %d", bind_label, g_port + 1, errno);
       if (ls >= 0) close(ls);
       ls = -1;
     } else {
-      logf("ikernel: audio link on 127.0.0.1:%d", g_port + 1);
+      logf("ikernel: audio link on %s:%d", bind_label, g_port + 1);
     }
   }
   uint32_t format[4] = {};      // the driver's first record; format[0] == 0: not seen yet
@@ -472,138 +532,6 @@ void* audio_main(void* arg) {
   return nullptr;
 }
 
-// ---- the microphone ----
-
-// What the socket's client sends (the format first, then PCM), into `out` for the guest
-// to read. Ends when the guest has closed the device.
-void* audio_in_main(void* arg) {
-  const int out = static_cast<int>(reinterpret_cast<intptr_t>(arg));
-  int ls = -1;
-  if (g_port > 0) {
-    ls = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
-    int one = 1;
-    setsockopt(ls, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
-    sockaddr_in sa{};
-    sa.sin_family = AF_INET;
-    sa.sin_port = htons(static_cast<uint16_t>(g_port + 2));
-    sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    if (ls < 0 || bind(ls, reinterpret_cast<sockaddr*>(&sa), sizeof sa) != 0 || listen(ls, 1) != 0) {
-      logf("ikernel: audio-in link: cannot listen on 127.0.0.1:%d: errno %d", g_port + 2, errno);
-      if (ls >= 0) close(ls);
-      ls = -1;
-    } else {
-      logf("ikernel: audio-in link on 127.0.0.1:%d", g_port + 2);
-    }
-  }
-  int client = -1;
-  bool client_has_format = false;
-  uint8_t header[16];
-  size_t header_have = 0;
-  // The guest's recording demand, from its driver on the device: 'IDAR' then 1/0, 8 bytes.
-  // The client hears it too, so it only captures while iOS records.
-  bool mic_demand = false;
-  uint8_t ctl[8];
-  size_t ctl_have = 0;
-  std::vector<uint8_t> record(1 << 16);
-  auto drop_client = [&] {
-    if (client >= 0) close(client);
-    client = -1;
-    client_has_format = false;
-    header_have = 0;
-  };
-  while (true) {
-    pollfd fds[3] = {{out, POLLIN, 0},
-                     {ls, POLLIN, 0},
-                     {client, POLLIN, 0}};
-    if (poll(fds, 3, -1) < 0) {
-      if (errno == EINTR) continue;
-      break;
-    }
-    if (fds[0].revents & (POLLIN | POLLHUP | POLLERR)) {
-      // The guest's demand for the microphone, 8 bytes ('IDAR' then 1/0), on this end of
-      // the device: a readable end with nothing to read means it closed.
-      ssize_t r = recv(out, ctl + ctl_have, sizeof ctl - ctl_have, MSG_DONTWAIT);
-      if (r == 0) break;
-      if (r > 0) {
-        ctl_have += static_cast<size_t>(r);
-        if (ctl_have == sizeof ctl) {
-          uint32_t m[2] = {};
-          memcpy(m, ctl, sizeof m);
-          ctl_have = 0;
-          if (m[0] != kMicDemandMagic || (m[1] != 0 && m[1] != 1)) {
-            logf("ikernel: audio-in link: unexpected guest record (%#x, %u)", m[0], m[1]);
-          } else if ((m[1] != 0) != mic_demand) {
-            mic_demand = m[1] != 0;
-            logf("ikernel: microphone: recording %s", mic_demand ? "started" : "stopped");
-            // To the client, so it captures only while iOS records. A send that fails
-            // (the client is gone) is fine: a client hears the demand when it connects.
-            if (client >= 0) {
-              ssize_t w = send(client, ctl, sizeof ctl, MSG_NOSIGNAL);
-              (void)w;
-            }
-          }
-        }
-      } else if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) {
-        break;
-      }
-    }
-    if (fds[1].revents & POLLIN) {
-      int fd = accept4(ls, nullptr, nullptr, SOCK_CLOEXEC);
-      if (fd >= 0) {  // the newcomer is the client
-        drop_client();
-        int one = 1;
-        setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
-        client = fd;
-      }
-    }
-    if (client >= 0 && (fds[2].revents & (POLLIN | POLLHUP | POLLERR))) {
-      if (!client_has_format) {
-        ssize_t r = recv(client, header + header_have, sizeof header - header_have, MSG_DONTWAIT);
-        if (r == 0) {
-          drop_client();
-        } else if (r > 0) {
-          header_have += static_cast<size_t>(r);
-          if (header_have == sizeof header) {
-            uint32_t f[4] = {};
-            memcpy(f, header, sizeof f);
-            // The driver's one format: anything else would be heard wrong.
-            if (f[0] != kAudioMagic || f[1] != 48000 || f[2] != 1 || f[3] != 16) {
-              logf("ikernel: audio-in link: unexpected format (%u Hz, %u channels, %u bits)", f[1], f[2], f[3]);
-              drop_client();
-            } else {
-              client_has_format = true;
-              logf("ikernel: microphone: %u Hz, %u channel, %u bits", f[1], f[2], f[3]);
-              // The demand as it stands, so a client that connects while iOS records
-              // starts capturing at once instead of waiting for the next change.
-              uint32_t d[2] = {kMicDemandMagic, mic_demand ? 1u : 0u};
-              ssize_t w = send(client, d, sizeof d, MSG_NOSIGNAL);
-              (void)w;
-            }
-          }
-        } else if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) {
-          drop_client();
-        }
-      } else {
-        ssize_t r = recv(client, record.data(), record.size(), MSG_DONTWAIT);
-        if (r == 0) {
-          drop_client();
-        } else if (r > 0) {
-          // Into the guest: what it has not read is dropped, never queued.
-          ssize_t w = send(out, record.data(), static_cast<size_t>(r), MSG_NOSIGNAL | MSG_DONTWAIT);
-          if (w < 0 && errno == EPIPE) break;  // the guest closed the device
-          // EAGAIN: the guest is not reading; this chunk is lost.
-        } else if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) {
-          drop_client();
-        }
-      }
-    }
-  }
-  drop_client();
-  if (ls >= 0) close(ls);
-  close(out);
-  return nullptr;
-}
-
 }  // namespace
 
 int audio_open(bool cloexec) {
@@ -618,28 +546,6 @@ int audio_open(bool cloexec) {
   pthread_attr_init(&attr);
   pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
   int e = create_host_thread(&t, &attr, audio_main, reinterpret_cast<void*>(static_cast<intptr_t>(pair[0])));
-  pthread_attr_destroy(&attr);
-  if (e != 0) {
-    close(pair[0]);
-    close(pair[1]);
-    errno = e;
-    return -1;
-  }
-  return pair[1];
-}
-
-int audio_in_open(bool cloexec) {
-  // A stream, so that a read takes what has arrived and no more: the guest reads in
-  // whole IO cycles, and the client's writes are not cycle-sized.
-  int pair[2];
-  if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, pair) != 0) return -1;
-  fcntl(pair[0], F_SETFL, fcntl(pair[0], F_GETFL) | O_NONBLOCK);  // writes to the guest never wait
-  if (!cloexec) fcntl(pair[1], F_SETFD, 0);
-  pthread_t t;
-  pthread_attr_t attr;
-  pthread_attr_init(&attr);
-  pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
-  int e = create_host_thread(&t, &attr, audio_in_main, reinterpret_cast<void*>(static_cast<intptr_t>(pair[0])));
   pthread_attr_destroy(&attr);
   if (e != 0) {
     close(pair[0]);
@@ -966,6 +872,13 @@ void power(bool on) {
   pthread_mutex_unlock(&g_lock);
 }
 
+void sensor_interval(Sensor sensor, uint32_t us) {
+  pthread_mutex_lock(&g_lock);
+  g_sensor_us[sensor] = us;
+  pthread_cond_broadcast(&g_cond);
+  pthread_mutex_unlock(&g_lock);
+}
+
 void set_scanout(bool (*lock)(Picture*), void (*unlock)()) {
   g_scanout_lock.store(lock);
   g_scanout_unlock.store(unlock);
@@ -981,4 +894,4 @@ void changed(bool shown_by_host) {
   pthread_mutex_unlock(&g_lock);
 }
 
-}  // namespace irun::hostlink
+}  // namespace idroid::hostlink

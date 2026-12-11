@@ -33,7 +33,7 @@ driver has to be loaded as the loader's HAL module, not opened in its place. lib
 that in an app's own process, without root: it loads a copy of the system's loader in a linker
 namespace of its own, whose load of the vendor's `vulkan.*.so` it turns to the driver given.
 
-`gpu-host --driver DIR` loads `libirun_vulkan.so` (`gpu/host/vulkan_shim.c`) before the library
+`gpu-host --driver DIR` loads `libidroid_vulkan.so` (`gpu/host/vulkan_shim.c`) before the library
 opens Vulkan. Its soname is `libvulkan.so.1`, the first name metal2vulkan's runtime opens the loader
 by, so that is the loader the runtime finds; its `vkGetInstanceProcAddr` opens the system's loader
 through libadrenotools with `DIR/libvulkan_freedreno.so` and hands every call to it. The library's
@@ -48,7 +48,7 @@ whose own driver is above the floor nothing changes.
 ## TP_UBWC_FLAG_HINT: diamond-shaped black dots
 
 With Turnip as Mesa builds it, scrolling showed diamond-shaped black dots all over the screen,
-worse with another app's window (a floating video) over iRun's, where SurfaceFlinger composites
+worse with another app's window (a floating video) over iDroid's, where SurfaceFlinger composites
 on the GPU with the system's driver. Three runs on the test phone, each a new boot:
 
 | Run | Change | Dots | Frames a second while scrolling |

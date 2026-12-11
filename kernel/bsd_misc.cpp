@@ -22,11 +22,11 @@
 #include "trap.h"
 #include "gen/trap_names.inc"
 
-namespace irun::trap {
+namespace idroid::trap {
 namespace {
 
-using namespace irun::gen;
-namespace d = irun::darwin;
+using namespace idroid::gen;
+namespace d = idroid::darwin;
 
 template <typename T>
 T* gp(uint64_t addr) { return reinterpret_cast<T*>(addr); }
@@ -399,4 +399,4 @@ bool misc_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
   }
 }
 
-}  // namespace irun::trap
+}  // namespace idroid::trap

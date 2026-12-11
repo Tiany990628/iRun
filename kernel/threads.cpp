@@ -23,7 +23,7 @@
 #include "kevent.h"
 
 
-namespace irun::threads {
+namespace idroid::threads {
 
 Registration g_reg;
 
@@ -65,7 +65,7 @@ void* host_thread_main(void* arg) {
   }
   th->tsd = s.regs.x18;
   set_port_slot(s.regs);
-  irun_enter_guest_regs(&s.regs.x[0]);
+  idroid_enter_guest_regs(&s.regs.x[0]);
 }
 
 // ---- workqueue ------------------------------------------------------------------
@@ -471,4 +471,4 @@ trap::Sys workq_kernreturn(trap::Ctx& c, const uint64_t* a) {
   }
 }
 
-}  // namespace irun::threads
+}  // namespace idroid::threads

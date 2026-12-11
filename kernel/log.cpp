@@ -11,7 +11,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 
-namespace irun {
+namespace idroid {
 
 // Silent by default (pass --log missing,trap,... to enable): unbuffered kMissing writes
 // otherwise emit hundreds of thousands of lines per boot. Fatal/crash/dump logf() lines
@@ -92,4 +92,4 @@ void fatal(const char* fmt, ...) {
   _exit(134);
 }
 
-}  // namespace irun
+}  // namespace idroid

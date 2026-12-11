@@ -4,9 +4,9 @@
 
 #include <sys/ucontext.h>
 
-namespace irun::isa_compat {
+namespace idroid::isa_compat {
 
 void init();
 bool emulate(ucontext_t* uc);
 
-}  // namespace irun::isa_compat
+}  // namespace idroid::isa_compat

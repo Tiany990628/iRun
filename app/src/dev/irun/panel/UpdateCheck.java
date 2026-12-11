@@ -41,7 +41,7 @@ final class UpdateCheck {
     private static Release pending;
     private static java.lang.ref.WeakReference<Activity> showOn = new java.lang.ref.WeakReference<>(null);
 
-    /** A release: its version ("0.3.3", no "v"), notes for this language, and where to get it. */
+    /** A release: its version ("0.3", no "v"), notes for this language, and where to get it. */
     static final class Release {
         final String version, name, notes, download, page;
 
@@ -89,7 +89,7 @@ final class UpdateCheck {
     /** Asks GitHub on a thread of its own; the answer comes on the main thread. */
     static void check(Context c, Result result) {
         final String current = currentVersion(c);
-        final boolean chinese = LocaleHelper.locale(c).getLanguage().equals("zh");
+        final boolean chinese = Locale.getDefault().getLanguage().equals("zh");
         Handler main = new Handler(Looper.getMainLooper());
         new Thread(() -> {
             Release newer = null;

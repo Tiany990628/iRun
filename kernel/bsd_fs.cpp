@@ -33,12 +33,12 @@
 #include "shm.h"
 #include "gen/trap_names.inc"
 
-namespace irun { extern char g_exe_path[1024]; }
-namespace irun::trap {
+namespace idroid { extern char g_exe_path[1024]; }
+namespace idroid::trap {
 namespace {
 
-using namespace irun::gen;
-namespace d = irun::darwin;
+using namespace idroid::gen;
+namespace d = idroid::darwin;
 
 template <typename T>
 T* gp(uint64_t addr) { return reinterpret_cast<T*>(addr); }
@@ -248,7 +248,7 @@ int clone_tree(const char* src, const char* dst, bool own, int depth = 0) {
     char names[4096], value[8192];
     ssize_t n = llistxattr(src, names, sizeof names);
     for (ssize_t i = 0; i < n; i += static_cast<ssize_t>(strlen(names + i)) + 1) {
-      if (strncmp(names + i, "user.", 5) != 0 || strncmp(names + i, "user.irun.", 12) == 0) continue;
+      if (strncmp(names + i, "user.", 5) != 0 || strncmp(names + i, "user.idroid.", 12) == 0) continue;
       ssize_t v = lgetxattr(src, names + i, value, sizeof value);
       if (v >= 0) lsetxattr(dst, names + i, value, static_cast<size_t>(v), 0);
     }
@@ -1303,4 +1303,4 @@ bool fs_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
   }
 }
 
-}  // namespace irun::trap
+}  // namespace idroid::trap

@@ -83,7 +83,7 @@ func TestCameraInstallAndUpgrade(t *testing.T) {
 	if !bytes.Equal(chosen, read(pref)) {
 		t.Fatal("upgrade replaced user preferences")
 	}
-	if !bytes.Equal(original, read(profilePath+".irun-original")) {
+	if !bytes.Equal(original, read(profilePath+".idroid-original")) {
 		t.Fatal("upgrade replaced source profile")
 	}
 	if string(read(filepath.Join(root, "System/Library/MediaCapture/ISP.mediacapture"))) != "updated" {

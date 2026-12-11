@@ -27,7 +27,7 @@ function pull() {
         body: 'Searching Home buries title hits below recent /home/ path matches.',
         head: { sha: HEAD }, base: { sha: BASE, ref: 'main' },
         user: { login: 'contributor' }, state: 'open', draft: false, labels: [],
-        html_url: 'https://github.com/Tiany990628/iRun/pull/1842',
+        html_url: 'https://github.com/tiann/iDroid/pull/1842',
     };
 }
 
@@ -68,14 +68,14 @@ function finding(overrides = {}) {
 
 function review(overrides = {}) {
     return {
-        id: 1, body: 'Previous review\n\n*iRun Bot*', commit_id: HEAD, state: 'COMMENTED',
+        id: 1, body: 'Previous review\n\n*iDroid Bot*', commit_id: HEAD, state: 'COMMENTED',
         user: { type: 'Bot', login: 'github-actions[bot]' }, submitted_at: '2026-09-13T00:00:00Z',
         ...overrides,
     };
 }
 
 function harness(t) {
-    const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'irun-pr-review-test-'));
+    const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'idroid-pr-review-test-'));
     t.after(() => fs.rmSync(temporary, { recursive: true, force: true }));
     const state = {
         pull: pull(), reviews: [], posts: [], outputs: {}, diffReads: 0, getCalls: 0,
@@ -83,7 +83,7 @@ function harness(t) {
     };
     const labelNames = () => state.pull.labels.map(label => label.name);
     const env = { GITHUB_WORKSPACE: path.resolve(__dirname, '../..'), RUNNER_TEMP: temporary };
-    const context = { repo: { owner: 'tiann', repo: 'iRun' }, payload: { pull_request: { number: 1842 } } };
+    const context = { repo: { owner: 'tiann', repo: 'iDroid' }, payload: { pull_request: { number: 1842 } } };
     const core = {
         info: () => {},
         warning: message => { state.warnings.push(message); },
@@ -121,7 +121,7 @@ function harness(t) {
             createReview: async payload => {
                 state.posts.push(payload);
                 if (state.publishError) throw state.publishError;
-                return { data: { html_url: 'https://github.com/Tiany990628/iRun/pull/1842#pullrequestreview-1' } };
+                return { data: { html_url: 'https://github.com/tiann/iDroid/pull/1842#pullrequestreview-1' } };
             },
         } },
         paginate: async (method, params) => {
@@ -212,7 +212,7 @@ test('renders Chinese status labels and questions, preserving the bot signature'
     assert.match(body, /实现方向 — 未评审/);
     assert.match(body, /代码实现 — 未评审/);
     assert.match(body, /需要支持哪种用户操作/);
-    assert.ok(body.endsWith('*iRun Bot*'));
+    assert.ok(body.endsWith('*iDroid Bot*'));
     assert.doesNotMatch(body, /未发现可报告的代码缺陷/);
 });
 
@@ -271,7 +271,7 @@ test('fingerprint includes title, body, head, target and policy, excluding norma
 
 test('requires a submitted review from an allowed bot and an exact generated footer', () => {
     const snapshot = { pull: { head_sha: HEAD }, input_id: 'f'.repeat(64) };
-    const body = `Reviewed\n\n${marker(snapshot.input_id)}\n*iRun Bot*`;
+    const body = `Reviewed\n\n${marker(snapshot.input_id)}\n*iDroid Bot*`;
     const valid = review({ body });
     const candidates = [
         valid,
@@ -400,7 +400,7 @@ test('prompt JSON examples satisfy the publisher contract', () => {
 });
 
 test('reads the fixed head against its merge base, including spaces, Unicode, renames and deletions', t => {
-    const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'irun-review-diff-test-'));
+    const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'idroid-review-diff-test-'));
     t.after(() => fs.rmSync(temporary, { recursive: true, force: true }));
     const git = (...args) => execFileSync('git', args, { cwd: temporary, encoding: 'utf8' });
     const commit = () => git('-c', 'user.name=Review test', '-c', 'user.email=review@example.invalid',
@@ -542,7 +542,7 @@ test('a failed review is labeled only while its inputs are still current', async
 function discoverHarness(pulls, reviewsByPr = {}) {
     const state = { outputs: {}, infos: [], getCalls: [], reviewCalls: [], listCalls: 0 };
     const env = { GITHUB_WORKSPACE: path.resolve(__dirname, '../..') };
-    const context = { repo: { owner: 'tiann', repo: 'iRun' }, payload: {} };
+    const context = { repo: { owner: 'tiann', repo: 'iDroid' }, payload: {} };
     const core = {
         info: message => { state.infos.push(message); },
         setOutput: (key, value) => { state.outputs[key] = value; },
@@ -639,7 +639,7 @@ test('discoverReviews manual PR_NUMBER retries codex-review:error and rejects in
 test('prepare, publish, and markError resolve PR number from env.PR_NUMBER without pull_request payload', async t => {
     const h = harness(t);
     h.env.PR_NUMBER = '1842';
-    const noPayloadContext = { repo: { owner: 'tiann', repo: 'iRun' }, payload: {} };
+    const noPayloadContext = { repo: { owner: 'tiann', repo: 'iDroid' }, payload: {} };
     const github = {
         rest: {
             issues: {
@@ -657,7 +657,7 @@ test('prepare, publish, and markError resolve PR number from env.PR_NUMBER witho
                 listReviews: () => {},
                 createReview: async payload => {
                     h.state.posts.push(payload);
-                    return { data: { html_url: 'https://github.com/Tiany990628/iRun/pull/1842#pullrequestreview-1' } };
+                    return { data: { html_url: 'https://github.com/tiann/iDroid/pull/1842#pullrequestreview-1' } };
                 },
             },
         },

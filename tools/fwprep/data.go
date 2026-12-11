@@ -292,11 +292,12 @@ func disableDaemons(dir string, watch bool) error {
 	} else if !os.IsNotExist(err) {
 		return err
 	}
-	for _, label := range disabledLabels(watch) {
-		disabled[label] = true
-	}
+	// What an earlier prune disabled, back on; then this device's, which a watch keeps of them.
 	for _, label := range launchdReenabledLabels {
 		delete(disabled, label)
+	}
+	for _, label := range disabledLabels(watch) {
+		disabled[label] = true
 	}
 	b, err := plist.MarshalIndent(disabled, plist.XMLFormat, "\t")
 	if err != nil {
@@ -329,7 +330,7 @@ func touch(path string) error {
 func dataCmd(args []string) error {
 	fl := flag.NewFlagSet("data", flag.ExitOnError)
 	root := fl.String("root", "", "the root")
-	ikernel := fl.String("irun-kernel", "", "ikernel, which runs the firmware's newfs_apfs for the disk")
+	ikernel := fl.String("ikernel", "", "ikernel, which runs the firmware's newfs_apfs for the disk")
 	lockscreen := fl.Bool("lockscreen", false, "keep the phone's lock screen")
 	fl.Parse(args)
 	if *root == "" || *ikernel == "" || fl.NArg() != 0 {

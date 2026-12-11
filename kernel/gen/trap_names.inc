@@ -2,7 +2,7 @@
 // clang-format off
 #pragma once
 #include <cstdint>
-namespace irun::gen {
+namespace idroid::gen {
 struct TrapName { const char* name; uint8_t nargs; };
 inline constexpr TrapName kBsd[558] = {
   {nullptr, 0},
@@ -1190,4 +1190,4 @@ enum Mach : int {
   M_debug_control_port_for_pid = 96,
   M_iokit_user_client_trap = 100,
 };
-}  // namespace irun::gen
+}  // namespace idroid::gen

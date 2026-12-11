@@ -37,18 +37,18 @@ final class Gpu {
     private static final String WATCH_BUNDLE = "assets/gpu-watch/reims-graphics.bundle/";
     /** The GPU's host, as the package carries it. */
     static final String HOST = "libgpuhost.so";
-    static final String[] PROGRAMS = {HOST, "libreims_vgpu_compile.so", "libirunrelay.so"};
+    static final String[] PROGRAMS = {HOST, "libreims_vgpu_compile.so", "libidroidrelay.so"};
 
     private Gpu() { }
 
     /**
      * Mesa's Turnip and what loads it (scripts/build-gpu.sh driver; gpu/README.md), where the
-     * package carries them: the driver the host takes, through libirun_vulkan.so and
+     * package carries them: the driver the host takes, through libidroid_vulkan.so and
      * libadrenotools (gpu-host --driver), where the device's own is below metal2vulkan's floor,
      * as Qualcomm's for the Adreno 740 is (no shaderInt64).
      */
     static final String TURNIP = "libvulkan_freedreno.so";
-    private static final String SHIM = "libirun_vulkan.so";
+    private static final String SHIM = "libidroid_vulkan.so";
     /** Beside the root: the driver the last host that took a device had, "turnip" or "system". */
     private static final String DRIVER = "gpu-driver";
 
@@ -57,6 +57,11 @@ final class Gpu {
      * where there is no host to start (a package built without it, a file `no-gpu` beside
      * the root, a GPU the library does not take): iOS then draws on the CPU. The driver the
      * last boot's host had is tried first, then the other, where the package carries Turnip.
+     * A watch's system asks less of a GPU than a phone's: where no driver's device is over
+     * metal2vulkan's floor, its host is tried once more under the small floor (floor.rs,
+     * `small`: ARM's Mali-G78 is over that one), and then draws for the apps alone, the window
+     * server compositing on the CPU (`--gpu-not backboardd`; the translator refuses the
+     * two-plane blends it composites with).
      */
     static List<String> start(Context c, File home) {
         String libs = c.getApplicationInfo().nativeLibraryDir;
@@ -70,7 +75,11 @@ final class Gpu {
                 return Collections.emptyList();  // a package without this device's bundle
             }
             log.delete();
+            boolean watch = Device.current(c) == Device.WATCH;
+            boolean stuck = false;
+            for (int pass = 0; pass < (watch ? 2 : 1) && !stuck; pass++)
             for (boolean turnip : drivers(c, home)) {
+                boolean small = pass == 1;
                 // The frames go to this app's window through the relay the package carries for a
                 // host of another user (the development boot's): for this one it only connects.
                 // For debugging, a file gpu-host.args beside the root, one argument a line: the
@@ -81,19 +90,22 @@ final class Gpu {
                 cmd.addAll(driver(c, turnip));
                 List<String> flags = Kernel.lines(new File(home, "gpu-host.args"));
                 if (flags.isEmpty()) cmd.add("-v"); else cmd.addAll(flags);
-                Collections.addAll(cmd, "--display", libs + "/libirunrelay.so", SOCKET);
+                Collections.addAll(cmd, "--display", libs + "/libidroidrelay.so", SOCKET);
                 long from = log.length();
-                Process p = launch(cmd, dir, log);
+                Process p = launch(cmd, dir, log, small);
                 // It listens once it has its device: a moment where there is one.
                 if (listens(p, log, from, SOCKET)) {
-                    Log.i(TAG, "the GPU's host is up (" + (turnip ? "Turnip" : "the device's driver") + ")");
+                    Log.i(TAG, "the GPU's host is up (" + (turnip ? "Turnip" : "the device's driver")
+                            + (small ? ", for the apps alone" : "") + ")");
                     remember(c, home, turnip);
-                    return options(c, home);
+                    List<String> o = options(c, home);
+                    if (small) Collections.addAll(o, "--gpu-not", "backboardd");
+                    return o;
                 }
                 boolean ended = end(p);
                 Log.w(TAG, "the GPU's host did not start with " + (turnip ? "Turnip" : "the device's driver"));
                 // One that has not ended may still hold the socket: no other is tried.
-                if (!ended) break;
+                if (!ended) { stuck = true; break; }
             }
             Log.w(TAG, "no GPU's host (files/gpu-host.log): drawing on the CPU");
         } catch (IOException | InterruptedException e) {
@@ -102,7 +114,8 @@ final class Gpu {
         return Collections.emptyList();
     }
 
-    enum Probe { YES, NO_HOST, REFUSED }
+    /** APPS: for the apps alone, the window server compositing on the CPU (the second pass of `start`). */
+    enum Probe { YES, APPS, NO_HOST, REFUSED }
 
     /**
      * Can this device's GPU draw for iOS? The host is started as a boot starts it (without
@@ -118,20 +131,23 @@ final class Gpu {
         new File(dir, "tmp").mkdirs();
         log.delete();
         try {
+            boolean watch = Device.current(c) == Device.WATCH;
+            boolean stuck = false;
+            for (int pass = 0; pass < (watch ? 2 : 1) && !stuck; pass++)
             for (boolean turnip : drivers(c, null)) {
                 List<String> cmd = new ArrayList<>();
                 cmd.add(host.getPath());
                 cmd.addAll(driver(c, turnip));
                 Collections.addAll(cmd, "-v", SOCKET + "-probe");
                 long from = log.length();
-                Process p = launch(cmd, dir, log);
+                Process p = launch(cmd, dir, log, pass == 1);
                 boolean up = listens(p, log, from, SOCKET + "-probe");
                 boolean ended = end(p);
                 if (up) {
                     remember(c, home, turnip);
-                    return Probe.YES;
+                    return pass == 1 ? Probe.APPS : Probe.YES;
                 }
-                if (!ended) break;
+                if (!ended) { stuck = true; break; }
             }
             Log.w(TAG, "the GPU's host did not start (files/gpu-probe.log)");
         } catch (IOException | InterruptedException e) {
@@ -212,12 +228,13 @@ final class Gpu {
     }
 
     /** The host started in `dir`, its output added to `log`, its caches (compiled pipelines) under HOME. */
-    private static Process launch(List<String> cmd, File dir, File log) throws IOException {
+    private static Process launch(List<String> cmd, File dir, File log, boolean small) throws IOException {
         ProcessBuilder b = new ProcessBuilder(cmd)
                 .directory(dir)
                 .redirectErrorStream(true)
                 .redirectOutput(ProcessBuilder.Redirect.appendTo(log));
         b.environment().put("HOME", dir.getPath());
+        if (small) b.environment().put("M2V_SMALL_FLOOR", "1");
         b.environment().put("TMPDIR", new File(dir, "tmp").getPath());
         return b.start();
     }

@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-200 -200 400 400" width="400" height="400" role="img" aria-label="iRun boot animation: an Android robot catches an apple and swallows it">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-200 -200 400 400" width="400" height="400" role="img" aria-label="iDroid boot animation: an Android robot catches an apple and swallows it">
 <!-- Written by tools/gen_logo.py. -->
-<title>iRun boot animation: an Android robot catches an apple and swallows it</title>
-<desc>The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License. The apple is the iRun project's own drawing.</desc>
+<title>iDroid boot animation: an Android robot catches an apple and swallows it</title>
+<desc>The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License. The apple is the iDroid project's own drawing.</desc>
 <rect x="-200" y="-200" width="400" height="400" rx="44" fill="#000000"/>
 <g><animate attributeName="opacity" dur="9s" repeatCount="indefinite" keyTimes="0;0.9352;0.9389;0.9435;0.9491;0.9556;0.9694;0.975;0.9796;0.9843;0.988;1" values="1;0.997;0.972;0.911;0.805;0.648;0.282;0.156;0.074;0.02;0.001;0"/>
 <g transform="translate(0 38)"><animateTransform attributeName="transform" type="translate" dur="9s" repeatCount="indefinite" keyTimes="0;0.3074;0.313;0.3185;0.325;0.3315;0.3398;0.3546;0.3667;0.375;0.3815;0.387;0.3926;0.3981;1" values="0 102;0 101.9;0 100.9;0 98.7;0 95;0 90.2;0 82.8;0 68.1;0 56.3;0 49.1;0 44.4;0 41.3;0 39.1;0 38.1;0 38"/>

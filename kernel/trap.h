@@ -12,11 +12,11 @@
 #include <cstdint>
 #include <ucontext.h>
 
-namespace irun {
+namespace idroid {
 struct ThreadHost;
 }
 
-namespace irun::trap {
+namespace idroid::trap {
 
 struct Ctx {
   ucontext_t* uc;
@@ -61,4 +61,4 @@ int32_t volume_dev(int fd);
 const char* bsd_name(int num);
 const char* mach_name(int num);
 
-}  // namespace irun::trap
+}  // namespace idroid::trap

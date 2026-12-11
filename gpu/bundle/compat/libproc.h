@@ -2,8 +2,8 @@
 
 // The iOS SDK has no <libproc.h>; libSystem exports its calls all the same. The one call the
 // bundle makes and the records it fills, as XNU's bsd/sys/proc_info.h lays them out.
-#ifndef IRUN_COMPAT_LIBPROC_H_
-#define IRUN_COMPAT_LIBPROC_H_
+#ifndef IDROID_COMPAT_LIBPROC_H_
+#define IDROID_COMPAT_LIBPROC_H_
 
 #include <stdint.h>
 #include <sys/cdefs.h>

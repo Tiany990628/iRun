@@ -6,7 +6,7 @@
 //
 //   run-as dev.irun.panel <this> FD
 //
-// (the app's package carries it as lib/arm64-v8a/libirunrelay.so, a file any user may run).
+// (the app's package carries it as lib/arm64-v8a/libidroidrelay.so, a file any user may run).
 // It connects to the app's socket and ends when either side does.
 #include <errno.h>
 #include <poll.h>
@@ -62,8 +62,8 @@ int main(int argc, char** argv) {
   int host = atoi(argv[1]);
   struct sockaddr_un sa = {0};
   sa.sun_family = AF_UNIX;
-  const size_t n = strlen(IRUN_DISPLAY_LINK_NAME);
-  memcpy(sa.sun_path + 1, IRUN_DISPLAY_LINK_NAME, n);
+  const size_t n = strlen(IDROID_DISPLAY_LINK_NAME);
+  memcpy(sa.sun_path + 1, IDROID_DISPLAY_LINK_NAME, n);
   const socklen_t length = (socklen_t)(offsetof(struct sockaddr_un, sun_path) + 1 + n);
   for (;;) {  // until the app is there, for as long as the host is
     int app = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);

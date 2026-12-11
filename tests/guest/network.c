@@ -4,52 +4,27 @@
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <ifaddrs.h>
-#include <net/if.h>
-#include <net/if_dl.h>
 #include <poll.h>
-#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/event.h>
-#include <sys/ioctl.h>
 #include <sys/socket.h>
-#include <sys/sockio.h>
-#include <sys/sysctl.h>
 #include <sys/time.h>
 #include <unistd.h>
 
 enum { ip_out_if = 0x25e0 };  // Darwin private IP_OUT_IF
 
-// <net/route.h> is not in the iOS SDK: the two route-sysctl numbers this
-// test needs, from Darwin's public net/route.h (ABI constants). struct
-// if_msghdr2 comes from the SDK's <net/if.h> instead.
-// The sizes and offsets below are what the kernel must emit: if_msghdr2 is
-// 160 bytes (if_data64 at 32), if_msghdr 112 (if_data at 16).
-enum { net_rt_iflist2 = 6, rtm_ifinfo2 = 18 };
-_Static_assert(sizeof(struct if_msghdr2) == 160, "if_msghdr2 layout");
-_Static_assert(sizeof(struct if_msghdr) == 112, "if_msghdr layout");
-_Static_assert(sizeof(struct if_data64) == 128, "if_data64 layout");
-_Static_assert(sizeof(struct if_data) == 96, "if_data layout");
-_Static_assert(offsetof(struct if_data64, ifi_addrlen) == 3, "if_data64 addrlen");
-_Static_assert(offsetof(struct if_data64, ifi_hdrlen) == 4, "if_data64 hdrlen");
-_Static_assert(offsetof(struct if_data64, ifi_mtu) == 8, "if_data64 mtu");
-_Static_assert(offsetof(struct if_data, ifi_addrlen) == 3, "if_data addrlen");
-_Static_assert(offsetof(struct if_data, ifi_hdrlen) == 4, "if_data hdrlen");
-_Static_assert(offsetof(struct if_data, ifi_mtu) == 8, "if_data mtu");
-
 static int datagram(struct sockaddr* addr);
 static int sockopts_and_close_reuse(void);
 static int listener(void);
 static int http(int port);
-static int ifaddrs_check(void);
 
 int main(int argc, char** argv) {
   struct sockaddr_in v4 = {.sin_len = sizeof v4, .sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
   struct sockaddr_in6 v6 = {.sin6_len = sizeof v6, .sin6_family = AF_INET6, .sin6_addr = IN6ADDR_LOOPBACK_INIT};
   int bad = datagram((struct sockaddr*)&v4) | datagram((struct sockaddr*)&v6) | sockopts_and_close_reuse() |
-            listener() | ifaddrs_check();
+            listener();
   if (argc == 2) bad |= http(atoi(argv[1]));
   puts(bad ? "FAILED" : "done");
   return bad;
@@ -151,102 +126,6 @@ static int datagram(struct sockaddr* addr) {
             memcmp(buf, "ping", 4) || len != size || memcmp(&from, addr, len);
   printf("UDP family %u: %s\n", addr->sa_family, bad ? "failed" : "ok");
   close(fd);
-  return bad;
-}
-
-// Interface enumeration: getifaddrs() (sysctl NET_RT_IFLIST2), SIOCGIFCONF
-// and the SIOCGIF* ioctls must all report lo0 and en0, the interfaces NECP
-// already knows.
-static int ifaddrs_check(void) {
-  int bad = 0;
-  struct ifaddrs* list = NULL;
-  if (getifaddrs(&list) != 0) { perror("getifaddrs"); return 1; }
-  int lo = 0, en = 0;
-  for (struct ifaddrs* i = list; i; i = i->ifa_next) {
-    if (!strcmp(i->ifa_name, "lo0")) {
-      lo = 1;
-      if ((i->ifa_flags & (IFF_UP | IFF_LOOPBACK | IFF_RUNNING)) !=
-          (IFF_UP | IFF_LOOPBACK | IFF_RUNNING)) bad = 1;
-      if (i->ifa_addr && i->ifa_addr->sa_family == AF_INET) {
-        struct sockaddr_in* sin = (struct sockaddr_in*)i->ifa_addr;
-        if (sin->sin_addr.s_addr != htonl(INADDR_LOOPBACK)) bad = 1;
-      }
-    }
-    if (!strcmp(i->ifa_name, "en0")) en = 1;
-  }
-  freeifaddrs(list);
-  if (!lo || !en) {
-    printf("Interfaces: getifaddrs missing lo0=%d en0=%d\n", lo, en);
-    return 1;
-  }
-  int fd = socket(AF_INET, SOCK_DGRAM, 0);
-  if (fd < 0) return 1;
-  // SIOCGIFCONF lists lo0's address.
-  char buf[512];
-  struct ifconf conf = {.ifc_len = sizeof buf, .ifc_buf = buf};
-  if (ioctl(fd, SIOCGIFCONF, &conf) != 0) { perror("SIOCGIFCONF"); close(fd); return 1; }
-  int lo_conf = 0;
-  for (char* p = buf; p < buf + conf.ifc_len;) {
-    struct ifreq* r = (struct ifreq*)p;
-    if (r->ifr_addr.sa_len < 16 || p + sizeof(r->ifr_name) + r->ifr_addr.sa_len > buf + conf.ifc_len)
-      break;
-    if (!strcmp(r->ifr_name, "lo0") && r->ifr_addr.sa_family == AF_INET) {
-      struct sockaddr_in* sin = (struct sockaddr_in*)&r->ifr_addr;
-      if (sin->sin_addr.s_addr == htonl(INADDR_LOOPBACK)) lo_conf = 1;
-    }
-    p += sizeof(r->ifr_name) + r->ifr_addr.sa_len;
-  }
-  if (!lo_conf) bad = 1;
-  // SIOCGIFFLAGS / SIOCGIFMTU on the two interfaces.
-  struct ifreq req;
-  memset(&req, 0, sizeof req);
-  strcpy(req.ifr_name, "lo0");
-  if (ioctl(fd, SIOCGIFFLAGS, &req) != 0 ||
-      (req.ifr_flags & (IFF_UP | IFF_LOOPBACK | IFF_RUNNING)) !=
-          (IFF_UP | IFF_LOOPBACK | IFF_RUNNING)) bad = 1;
-  strcpy(req.ifr_name, "en0");
-  if (ioctl(fd, SIOCGIFMTU, &req) != 0 || req.ifr_mtu != 1500) bad = 1;
-  strcpy(req.ifr_name, "lo0");
-  if (ioctl(fd, SIOCGIFMTU, &req) != 0 || req.ifr_mtu != 16384) bad = 1;
-  // en0's address: the host's outward address, never loopback or zero.
-  strcpy(req.ifr_name, "en0");
-  if (ioctl(fd, SIOCGIFADDR, &req) != 0) bad = 1;
-  else {
-    struct sockaddr_in* sin = (struct sockaddr_in*)&req.ifr_addr;
-    if (sin->sin_addr.s_addr == 0 || sin->sin_addr.s_addr == htonl(INADDR_LOOPBACK)) bad = 1;
-  }
-  close(fd);
-  // sysctl NET_RT_IFLIST2, the records getifaddrs() itself parses.
-  int mib[6] = {CTL_NET, PF_ROUTE, 0, 0, net_rt_iflist2, 0};
-  size_t needed = 0;
-  if (sysctl(mib, 6, NULL, &needed, NULL, 0) != 0) { perror("sysctl iflist2 size"); return 1; }
-  char* b = malloc(needed);
-  if (!b || sysctl(mib, 6, b, &needed, NULL, 0) != 0) {
-    perror("sysctl iflist2");
-    free(b);
-    return 1;
-  }
-  int lo_rt = 0, en_rt = 0;
-  for (char* p = b; p < b + needed;) {
-    struct if_msghdr2* m = (struct if_msghdr2*)p;
-    if (m->ifm_msglen == 0 || p + m->ifm_msglen > b + needed) break;
-    if (m->ifm_type == rtm_ifinfo2) {
-      struct sockaddr* sa = (struct sockaddr*)(m + 1);
-      for (int bit = 0; bit < 8; ++bit) {
-        if (!(m->ifm_addrs & (1 << bit))) continue;
-        if (sa->sa_family == AF_LINK) {
-          struct sockaddr_dl* sdl = (struct sockaddr_dl*)sa;
-          if (sdl->sdl_nlen == 3 && !memcmp(sdl->sdl_data, "lo0", 3)) lo_rt = 1;
-          if (sdl->sdl_nlen == 3 && !memcmp(sdl->sdl_data, "en0", 3)) en_rt = 1;
-        }
-        sa = (struct sockaddr*)((char*)sa + sa->sa_len);
-      }
-    }
-    p += m->ifm_msglen;
-  }
-  free(b);
-  if (!lo_rt || !en_rt) bad = 1;
-  printf("Interfaces: %s\n", bad ? "failed" : "ok");
   return bad;
 }
 

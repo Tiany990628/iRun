@@ -5,7 +5,7 @@
 # SECONDS (5), by program, with the programs started meanwhile; the whole phone's; and how far
 # the phone holds its processors' clocks down (it does when warm). A system just booted is
 # busy for minutes: frame rates are worth measuring once this shows it quiet.
-# IRUN_TARGET (scripts/device.sh) says whose system: the app's processes are seen as the
+# IDROID_TARGET (scripts/device.sh) says whose system: the app's processes are seen as the
 # app's user alone.
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/../env.sh"
@@ -15,7 +15,7 @@ S=${1:-5}
 # owner's: the two at once.
 WHOLE=$(mktemp)
 adb shell "head -1 /proc/stat; sleep $S; head -1 /proc/stat" > "$WHOLE" &
-dsh "snap() { for p in \$(pidof irun-kernel libirun-kernel.so) \$(pidof gpu-host libgpuhost.so); do echo \"\$p \$(cut -d' ' -f14,15 /proc/\$p/stat 2>/dev/null) \$(cat /proc/\$p/comm 2>/dev/null)\"; done; }; snap; echo ====; sleep $S; snap" 2>/dev/null > "$WHOLE.snap"
+dsh "snap() { for p in \$(pidof ikernel libikernel.so) \$(pidof gpu-host libgpuhost.so); do echo \"\$p \$(cut -d' ' -f14,15 /proc/\$p/stat 2>/dev/null) \$(cat /proc/\$p/comm 2>/dev/null)\"; done; }; snap; echo ====; sleep $S; snap" 2>/dev/null > "$WHOLE.snap"
 wait
 python3 - "$WHOLE" "$WHOLE.snap" <<PY
 import sys,collections

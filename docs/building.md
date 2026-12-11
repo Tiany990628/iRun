@@ -1,6 +1,6 @@
 # Building & Staging
 
-How to build iRun from source, package the Android APK, deploy from a computer with
+How to build iDroid from source, package the Android APK, deploy from a computer with
 `scripts/demo.sh`, and organize host-side firmware files under `work/`.
 
 ## Build requirements
@@ -28,12 +28,12 @@ Environment variables used by the scripts:
 Build each component and pack the APK:
 
 ```sh
-scripts/build.sh            # ikernel                   -> build/android/irun-kernel
+scripts/build.sh            # ikernel                   -> build/android/ikernel
 scripts/build-camera.sh     # Camera2 guest provider  -> build/camera
 scripts/build-audio.sh      # the speaker's driver      -> build/guest-audio
 scripts/build-dns.sh        # DNS for Network.framework -> build/guest-dns
 scripts/build-installer.sh  # the IPA installer         -> build/guest-installer
-scripts/build-apk.sh        # the Android app           -> build/apk/irun.apk
+scripts/build-apk.sh        # the Android app           -> build/apk/idroid.apk
 ```
 
 `scripts/build-apk.sh` also compiles `tools/fwprep` for Android (with Go) and packs whatever
@@ -66,10 +66,10 @@ scripts/demo.sh stop        # stop iOS and the app
 
 What `scripts/demo.sh` does:
 
-- Installs `build/apk/irun.apk` over `adb` and launches `dev.irun.panel`.
+- Installs `build/apk/idroid.apk` over `adb` and launches `dev.irun.panel`.
 - If the app does not have a root yet, stages one into the app's data directory (the debug
   build is debuggable, so `run-as` can write there): copies the System volume from
-  `/data/local/tmp/irun/root` and creates a fresh Data volume from
+  `/data/local/tmp/idroid/root` and creates a fresh Data volume from
   `work/rootfs/private/var`.
 - On every run, regenerates the IOKit registry from `work/fw/dt/d27ap.dtree` and brings Data
   volume preparation (`fwprep data`) up to date.

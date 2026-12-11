@@ -14,7 +14,7 @@
 
 #include "../../kernel/shm.h"
 
-namespace irun {
+namespace idroid {
 void logf(const char* fmt, ...) {
   va_list ap;
   va_start(ap, fmt);
@@ -30,9 +30,9 @@ void logf(const char* fmt, ...) {
   fputc('\n', stderr);
   abort();
 }
-}  // namespace irun
+}  // namespace idroid
 
-using namespace irun;
+using namespace idroid;
 
 struct Shared {
   shm::Lock lock;

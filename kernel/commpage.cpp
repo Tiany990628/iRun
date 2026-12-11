@@ -15,7 +15,7 @@
 #include "log.h"
 #include "vm.h"
 
-namespace irun::commpage {
+namespace idroid::commpage {
 namespace {
 
 template <typename T>
@@ -131,4 +131,4 @@ void install() {
        (unsigned long long)g_timebase_numer, (unsigned long long)g_timebase_denom);
 }
 
-}  // namespace irun::commpage
+}  // namespace idroid::commpage

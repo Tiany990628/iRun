@@ -25,9 +25,9 @@
 #include "shm.h"
 #include "vm.h"
 
-namespace irun { extern char g_exe_path[1024]; }
+namespace idroid { extern char g_exe_path[1024]; }
 
-namespace irun::gpu {
+namespace idroid::gpu {
 namespace {
 
 constexpr int32_t kIOReturnBadArgument = static_cast<int32_t>(0xE00002C2);
@@ -475,12 +475,15 @@ void keep_from(const char* program) {
   if (g_nkept < kMaxKept) snprintf(g_kept[g_nkept++], sizeof g_kept[0], "%s", program);
 }
 
+bool kept_from(const char* program) {
+  for (int i = 0; i < g_nkept; ++i)
+    if (strcmp(g_kept[i], program) == 0) return true;
+  return false;
+}
+
 bool kept_from_here() {
   const char* base = strrchr(g_exe_path, '/');
-  base = base ? base + 1 : g_exe_path;
-  for (int i = 0; i < g_nkept; ++i)
-    if (strcmp(g_kept[i], base) == 0) return true;
-  return false;
+  return kept_from(base ? base + 1 : g_exe_path);
 }
 
 int32_t open(uint32_t type) {
@@ -810,4 +813,4 @@ void surface_lock(uint32_t id, bool read_only) { any_call(gpulink::kSurfaceLock,
 
 bool surface_gone(uint32_t id) { return any_call(gpulink::kSurfaceGone, {id}) == 0; }
 
-}  // namespace irun::gpu
+}  // namespace idroid::gpu

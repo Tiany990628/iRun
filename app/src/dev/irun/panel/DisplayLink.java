@@ -20,7 +20,7 @@ final class DisplayLink {
 
     private static boolean load() {
         try {
-            System.loadLibrary("irunpanel");
+            System.loadLibrary("idroidpanel");
             return true;
         } catch (Throwable t) {
             return false;

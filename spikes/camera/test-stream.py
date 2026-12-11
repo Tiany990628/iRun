@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Read previews and one still from each Camera2 stream of a foreground iRun app."""
+"""Read previews and one still from each Camera2 stream of a foreground iDroid app."""
 import argparse
 import json
 import struct

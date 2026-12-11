@@ -25,7 +25,7 @@
 #include "shm.h"
 #include "vm.h"
 
-namespace irun::ipc {
+namespace idroid::ipc {
 namespace {
 
 // ---- shared tables ---------------------------------------------------------------------
@@ -690,7 +690,7 @@ void enqueue(uint32_t id, Msg* m) {
     char out[4200];
     int n = 0;
     uint32_t run = 0;
-    const int kStop = getenv("IRUN_LONG_STRINGS") ? 4100 : 180;
+    const int kStop = getenv("IDROID_LONG_STRINGS") ? 4100 : 180;
     for (uint32_t i = 0; i < m->body_len && n < kStop; ++i) {
       uint8_t ch = m->body[i];
       bool pr = ch >= 0x20 && ch < 0x7f;
@@ -2510,4 +2510,4 @@ int mk_timer_cancel(uint32_t name, uint64_t* result_time) {
   return 0;
 }
 
-}  // namespace irun::ipc
+}  // namespace idroid::ipc

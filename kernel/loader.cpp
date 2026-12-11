@@ -25,7 +25,7 @@
 #include "trap.h"
 #include "vm.h"
 
-namespace irun::loader {
+namespace idroid::loader {
 
 SharedCache g_cache;
 
@@ -216,10 +216,13 @@ void restore_metal_compositor() {
 // tools/fwprep/cache.go: "uuid HEX", then "ADDRESS WORD" a line), and those words go back, in
 // this process's copy of the pages. Nothing of the firmware is in ikernel for it. The file
 // must be this cache's, by the UUID in the cache's header; a root without one (prepared
-// before fwprep kept it) stays as it is, drawn on the CPU.
+// before fwprep kept it) stays as it is, drawn on the CPU. Where the window server is kept
+// from the GPU (--gpu-not backboardd: a GPU that draws for the apps alone), the words are
+// those of fwprep's second file, which has all but the window server's (appsRestoreFile).
 void restore_replaced_words(const char* host_dir) {
   char p[path::kMax];
-  snprintf(p, sizeof p, "%s/irun-restore", host_dir);
+  snprintf(p, sizeof p, "%s/%s", host_dir,
+           gpu::kept_from("backboardd") ? "idroid-restore-apps" : "idroid-restore");
   int fd = open(p, O_RDONLY | O_CLOEXEC);
   if (fd < 0) {
     logf("ikernel: no %s: the window server stays on the CPU", p);
@@ -314,7 +317,7 @@ uint64_t alloc_trampoline_near(uint64_t lo, uint64_t hi, uint64_t len) {
 // Builds a userspace fast-svc trampoline page at `tramp` (size `tramp_len`) for `sites`.
 // Layout:
 //   +0x00..+0x17: shared 6-insn dispatcher (saves x15, loads pc_table[i] into fast_uc.pc, br host)
-//   +0x18..+0x1F: .quad &irun_fast_svc_entry
+//   +0x18..+0x1F: .quad &idroid_fast_svc_entry
 //   +0x20..      : N * 16-byte per-site thunks (mrs x17,tpidr_el0; str x16,[x17,#72]; movz x16,#i; b +0)
 //   +pc_table_off: N * 8-byte return PCs (sites[i] + 4)
 bool emit_svc_trampoline(uint64_t tramp, uint64_t tramp_len, const std::vector<uint64_t>& sites) {
@@ -340,7 +343,7 @@ bool emit_svc_trampoline(uint64_t tramp, uint64_t tramp_len, const std::vector<u
   w[3] = 0xF9000000u | ((kOffFastPc / 8) << 10) | (17u << 5) | 16u;  // str x16, [x17, #TH_FAST_PC]
   w[4] = 0x58000000u | (2u << 5) | 16u;  // ldr x16, [pc, #8] (+0x18)
   w[5] = 0xD61F0200u;  // br x16
-  uint64_t host_entry = reinterpret_cast<uint64_t>(&irun_fast_svc_entry);
+  uint64_t host_entry = reinterpret_cast<uint64_t>(&idroid_fast_svc_entry);
   memcpy(reinterpret_cast<void*>(tramp + 0x18), &host_entry, 8);
 
   for (size_t i = 0; i < sites.size(); ++i) {
@@ -798,4 +801,4 @@ uint64_t build_stack(const Image& exe, const char* guest_path, int argc, const c
   return sp;
 }
 
-}  // namespace irun::loader
+}  // namespace idroid::loader

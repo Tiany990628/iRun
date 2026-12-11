@@ -16,7 +16,7 @@
 #include "shm.h"
 #include "signals.h"
 
-namespace irun::battery {
+namespace idroid::battery {
 namespace {
 
 // The reading, in the shared arena. `generation` counts readings: a process with clients
@@ -150,4 +150,4 @@ void after_fork(bool child) {
   g_clients_lock.unlock();
 }
 
-}  // namespace irun::battery
+}  // namespace idroid::battery

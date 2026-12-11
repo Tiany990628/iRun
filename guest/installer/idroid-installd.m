@@ -3,25 +3,18 @@
 // The app installer: puts the apps the Android side unpacked from IPA files into iOS.
 //
 // The app (app/src/.../Installer.java) unpacks an IPA's Payload/ into the inbox,
-// /private/var/mobile/Media/iRunInbox/NAME (as NAME.part, renamed when whole), then writes
+// /private/var/mobile/Media/iDroidInbox/NAME (as NAME.part, renamed when whole), then writes
 // a byte to the FIFO .wake there. This daemon waits on that FIFO and installs every whole
 // entry of the inbox, oldest first; also when it starts, for what came while iOS was not
 // running. An entry is gone afterwards; an app that cannot be installed is said in an alert.
 //
-// It also delivers files: any other file the Android side shares with iRun goes into a
-// second inbox, /private/var/mobile/Media/iRunFiles/NAME (the same wake), and this daemon
-// moves it into the Files app's Downloads folder (/var/mobile/Library/Downloads), so it
-// shows in Files > On My iPhone > Downloads. A name already there gets " (2)", " (3)",
-// ..., as the Finder does.
-//
 // How an app is installed: iOS 27's LaunchServices registers apps only for installd, and
 // installd checks the signature an app came with (an IPA's own, or none, does not pass).
 // What does: the bundle goes into a bundle container of containermanagerd's, the app gets
-// its data container, and just this app is registered with LaunchServices
-// (registerApplicationDictionary:, as uicache does for a sideloaded app). A rebuild of
-// LaunchServices' database is the fallback: it asks installd what is installed, which
-// reports the bundles of its containers, ours too, and they are registered as user apps.
-// Apps encrypted by the App Store (FairPlay) are refused: nothing here can decrypt them.
+// its data container, and a rebuild of LaunchServices' database asks installd what is
+// installed: it reports the bundles of its containers, ours too, and they are registered
+// as user apps. Apps encrypted by the App Store (FairPlay) are refused: nothing here can
+// decrypt them.
 //
 // It also tells the app when the Home Screen is up (SpringBoard has finished starting, its
 // Apple logo boot screen gone): it writes kHomeReady, which the app watches (HomeReady.java)
@@ -39,7 +32,6 @@
 @interface LSApplicationWorkspace : NSObject
 + (instancetype)defaultWorkspace;
 - (BOOL)_LSPrivateRebuildApplicationDatabasesForSystemApps:(BOOL)system internal:(BOOL)internal user:(BOOL)user;
-- (BOOL)registerApplicationDictionary:(id)application;
 - (BOOL)applicationIsInstalled:(NSString*)bundleID;
 @end
 
@@ -55,11 +47,9 @@ extern SInt32 displayNotice(CFTimeInterval timeout, CFOptionFlags flags, CFURLRe
                                                   CFStringRef alertMessage, CFStringRef defaultButtonTitle)
     __asm__("_CFUserNotificationDisplayNotice");
 
-static NSString* const kInbox = @"/private/var/mobile/Media/iRunInbox";
-static NSString* const kFilesInbox = @"/private/var/mobile/Media/iRunFiles";
-static NSString* const kDownloads = @"/private/var/mobile/Library/Downloads";
+static NSString* const kInbox = @"/private/var/mobile/Media/iDroidInbox";
 // (Not in /var/run, which the boot makes anew: the app watches the directory.)
-static const char kHomeReady[] = "/private/var/irun/home-ready";
+static const char kHomeReady[] = "/private/var/idroid/home-ready";
 
 // kHomeReady once SpringBoard says it has finished starting (written whole: the app sees it
 // appear by its name).
@@ -68,7 +58,7 @@ static void watchHome(void) {
   notify_register_dispatch("com.apple.springboard.finishedstartup", &token,
                            dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^(int t) {
     (void)t;
-    mkdir("/private/var/irun", 0755);
+    mkdir("/private/var/idroid", 0755);
     char part[sizeof kHomeReady + 5];
     snprintf(part, sizeof part, "%s.part", kHomeReady);
     int fd = open(part, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
@@ -128,47 +118,6 @@ static NSURL* container(NSString* cls, NSString* bundleID, NSError** err) {
   return [[NSClassFromString(cls) containerWithIdentifier:bundleID createIfNecessary:YES existed:&existed error:err] url];
 }
 
-// Registers just this app with LaunchServices, the way uicache registers a
-// sideloaded app (registerApplicationDictionary:), instead of rebuilding the
-// whole database. Returns NO when LS does not have the call, the dictionary
-// is not accepted, or a plug-in cannot be described: the caller then falls
-// back to the full rebuild.
-static BOOL registerApp(NSString* appPath, NSString* bundleID, NSURL* dataContainer) {
-  LSApplicationWorkspace* ws = [NSClassFromString(@"LSApplicationWorkspace") defaultWorkspace];
-  if (![ws respondsToSelector:@selector(registerApplicationDictionary:)]) return NO;
-  NSMutableDictionary* dict = [NSMutableDictionary dictionaryWithObjectsAndKeys:
-      @"User", @"ApplicationType",
-      @YES, @"BundleNameIsLocalized",
-      bundleID, @"CFBundleIdentifier",
-      @NO, @"CompatibilityState",
-      @YES, @"IsDeletable",
-      appPath, @"Path",
-      dataContainer.path, @"Container",
-      [NSMutableDictionary dictionary], @"_LSBundlePlugins",
-      nil];
-  // Plug-ins, if any, each get their plug-in data container (uicache does
-  // the same); a plug-in that cannot be described abandons the fast path.
-  NSFileManager* fm = NSFileManager.defaultManager;
-  NSString* pluginsPath = [appPath stringByAppendingPathComponent:@"PlugIns"];
-  for (NSString* plugin in [fm contentsOfDirectoryAtPath:pluginsPath error:nil]) {
-    NSString* pluginPath = [pluginsPath stringByAppendingPathComponent:plugin];
-    NSString* pluginID = [[NSDictionary dictionaryWithContentsOfFile:[pluginPath stringByAppendingPathComponent:@"Info.plist"]] objectForKey:@"CFBundleIdentifier"];
-    if (!pluginID) return NO;
-    NSURL* pluginContainer = container(@"MCMPluginKitPluginDataContainer", pluginID, NULL);
-    if (!pluginContainer) return NO;
-    dict[@"_LSBundlePlugins"][pluginID] = [NSDictionary dictionaryWithObjectsAndKeys:
-        @"PluginKitPlugin", @"ApplicationType",
-        @YES, @"BundleNameIsLocalized",
-        pluginID, @"CFBundleIdentifier",
-        @NO, @"CompatibilityState",
-        pluginContainer.path, @"Container",
-        pluginPath, @"Path",
-        bundleID, @"PluginOwnerBundleID",
-        nil];
-  }
-  return [ws registerApplicationDictionary:dict];
-}
-
 // Installs the entry (a directory with Payload/X.app). Returns why not, or nil when it did.
 static NSString* installEntry(NSString* entry, NSString** name) {
   NSFileManager* fm = NSFileManager.defaultManager;
@@ -178,7 +127,15 @@ static NSString* installEntry(NSString* entry, NSString** name) {
   if (apps.count != 1) return @"The IPA file does not have one app in it.";
   NSString* app = [payload stringByAppendingPathComponent:apps[0]];
   *name = [apps[0] stringByDeletingPathExtension];
-  NSDictionary* info = [NSDictionary dictionaryWithContentsOfFile:[app stringByAppendingPathComponent:@"Info.plist"]];
+  // Info.plist in either format, binary or XML (what some tools that decrypt an IPA write): the
+  // file's bytes through the parser that takes both, and its own words where it takes neither.
+  NSError* why = nil;
+  NSData* plist = [NSData dataWithContentsOfFile:[app stringByAppendingPathComponent:@"Info.plist"] options:0 error:&why];
+  NSDictionary* info = plist ? [NSPropertyListSerialization propertyListWithData:plist options:NSPropertyListImmutable
+                                                                         format:NULL error:&why] : nil;
+  if (![info isKindOfClass:NSDictionary.class])
+    return [NSString stringWithFormat:@"Its Info.plist cannot be read (%@).",
+                                      why.localizedDescription ?: @"it is not a dictionary"];
   NSString* bundleID = info[@"CFBundleIdentifier"], *exe = info[@"CFBundleExecutable"];
   if (![bundleID isKindOfClass:NSString.class] || ![exe isKindOfClass:NSString.class])
     return @"Its Info.plist has no bundle identifier or executable.";
@@ -187,67 +144,23 @@ static NSString* installEntry(NSString* entry, NSString** name) {
   NSString* problem = executableProblem([app stringByAppendingPathComponent:exe]);
   if (problem) return problem;
   // What the Android side wrote is rw for its owner only: as an install leaves it.
-  // The walk is parallel: each chmod is its own syscall and they are independent.
   chmod(app.fileSystemRepresentation, 0755);
-  NSArray<NSString*>* rels = [[fm enumeratorAtPath:app] allObjects];
-  dispatch_apply(rels.count, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^(size_t i) {
-    chmod([app stringByAppendingPathComponent:rels[i]].fileSystemRepresentation, 0755);
-  });
+  for (NSString* rel in [fm enumeratorAtPath:app]) chmod([app stringByAppendingPathComponent:rel].fileSystemRepresentation, 0755);
 
   NSError* err = nil;
   NSURL* bundle = container(@"MCMAppContainer", bundleID, &err);
-  NSURL* data = container(@"MCMAppDataContainer", bundleID, &err);
-  if (!bundle || !data)
+  if (!bundle || !container(@"MCMAppDataContainer", bundleID, &err))
     return [NSString stringWithFormat:@"No container for it: %@", err.localizedDescription];
   for (NSString* old in [fm contentsOfDirectoryAtPath:bundle.path error:nil])  // an update: its data stays
     if ([old.pathExtension isEqualToString:@"app"]) [fm removeItemAtPath:[bundle.path stringByAppendingPathComponent:old] error:nil];
-  NSString* installed = [bundle.path stringByAppendingPathComponent:apps[0]];
-  if (![fm moveItemAtPath:app toPath:installed error:&err])
+  if (![fm moveItemAtPath:app toPath:[bundle.path stringByAppendingPathComponent:apps[0]] error:&err])
     return err.localizedDescription;
 
   LSApplicationWorkspace* ws = [NSClassFromString(@"LSApplicationWorkspace") defaultWorkspace];
   NSDate* t0 = [NSDate date];
-  // Registering just this app is the fast path (uicache does the same with
-  // registerApplicationDictionary:); the full rebuild is the fallback when LS
-  // does not have the call, refuses the dictionary, or does not show it
-  // installed afterwards.
-  if ([ws respondsToSelector:@selector(registerApplicationDictionary:)]
-      && registerApp(installed, bundleID, data)
-      && [ws applicationIsInstalled:bundleID]) {
-    NSLog(@"%@ installed, registered in %.1f s (no LaunchServices rebuild)", bundleID, -t0.timeIntervalSinceNow);
-  } else {
-    [ws _LSPrivateRebuildApplicationDatabasesForSystemApps:YES internal:NO user:NO];
-    NSLog(@"%@ installed, LaunchServices rebuilt in %.1f s", bundleID, -t0.timeIntervalSinceNow);
-  }
+  [ws _LSPrivateRebuildApplicationDatabasesForSystemApps:YES internal:NO user:NO];
+  NSLog(@"%@ installed, LaunchServices rebuilt in %.1f s", bundleID, -t0.timeIntervalSinceNow);
   return [ws applicationIsInstalled:bundleID] ? nil : @"LaunchServices did not register it.";
-}
-
-// Moves the entry (a file the Android side put in the files inbox) into the Files app's
-// Downloads folder, under its own name: the inbox name starts with the time it was sent
-// (yyyyMMdd-HHmmss-SSS-, 20 characters), which is stripped. Returns why not, or nil when
-// it did. The file is readable by mobile (the daemon runs as root).
-static NSString* deliverEntry(NSString* entry, NSString** name) {
-  NSFileManager* fm = NSFileManager.defaultManager;
-  BOOL isDir = NO;
-  if (![fm fileExistsAtPath:entry isDirectory:&isDir] || isDir)
-    return @"It is a folder, not a file.";
-  NSString* base = entry.lastPathComponent;
-  if (base.length > 20 && [base characterAtIndex:19] == '-') base = [base substringFromIndex:20];
-  *name = base;
-  NSError* err = nil;
-  if (![fm createDirectoryAtPath:kDownloads withIntermediateDirectories:YES
-                      attributes:@{NSFilePosixPermissions: @0755} error:&err])
-    return err.localizedDescription;
-  NSString* stem = base.stringByDeletingPathExtension, *ext = base.pathExtension;
-  NSString* dest = [kDownloads stringByAppendingPathComponent:base];
-  for (NSUInteger n = 2; [fm fileExistsAtPath:dest]; ++n) {
-    NSString* numbered = ext.length ? [NSString stringWithFormat:@"%@ (%lu).%@", stem, (unsigned long)n, ext]
-                                    : [NSString stringWithFormat:@"%@ (%lu)", stem, (unsigned long)n];
-    dest = [kDownloads stringByAppendingPathComponent:numbered];
-  }
-  if (![fm moveItemAtPath:entry toPath:dest error:&err]) return err.localizedDescription;
-  chmod(dest.fileSystemRepresentation, 0644);
-  return nil;
 }
 
 // Installs every whole entry of the inbox, oldest first (names start with the time).
@@ -263,17 +176,6 @@ static void scan(void) {
       if (why) alert([NSString stringWithFormat:@"Cannot install “%@”", name], why);
     }
   }
-  // And every whole file of the files inbox, into the Files app's Downloads folder.
-  names = [[fm contentsOfDirectoryAtPath:kFilesInbox error:nil] sortedArrayUsingSelector:@selector(compare:)];
-  for (NSString* n in names) {
-    if ([n hasPrefix:@"."] || [n hasSuffix:@".part"]) continue;
-    @autoreleasepool {
-      NSString* entry = [kFilesInbox stringByAppendingPathComponent:n], *name = n;
-      NSString* why = deliverEntry(entry, &name);
-      [fm removeItemAtPath:entry error:nil];
-      if (why) alert([NSString stringWithFormat:@"Cannot save “%@”", name], why);
-    }
-  }
 }
 
 int main(void) {
@@ -281,7 +183,6 @@ int main(void) {
     watchHome();  // first: SpringBoard may finish while the inbox is scanned
     dlopen("/System/Library/PrivateFrameworks/MobileContainerManager.framework/MobileContainerManager", RTLD_NOW);
     [NSFileManager.defaultManager createDirectoryAtPath:kInbox withIntermediateDirectories:YES attributes:nil error:nil];
-    [NSFileManager.defaultManager createDirectoryAtPath:kFilesInbox withIntermediateDirectories:YES attributes:nil error:nil];
     NSString* wake = [kInbox stringByAppendingPathComponent:@".wake"];
     struct stat st;
     if (lstat(wake.fileSystemRepresentation, &st) != 0 || !S_ISFIFO(st.st_mode)) {

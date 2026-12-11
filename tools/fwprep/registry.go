@@ -16,7 +16,7 @@ import (
 	"github.com/blacktop/lzfse-cgo"
 )
 
-// The IOKit registry ikernel serves (System/Library/Caches/irun/registry.bin): the
+// The IOKit registry ikernel serves (System/Library/Caches/idroid/registry.bin): the
 // device's own DeviceTree, as iBoot hands it to XNU with placeholders filled in, in the
 // IODeviceTree plane, and the IOService plane's services the system looks up (AMFI,
 // IOResources, power, storage, input, the display). ikernel reads it (kernel/iokit.cpp).
@@ -333,7 +333,7 @@ func volumeUUID(bsd string) string {
 
 func cameraServices(id *ids) []*regNode {
 	return []*regNode{
-		service("iRunPreviewScaler", "AppleM2ScalerCSCDriver", base, vDict{
+		service("iDroidPreviewScaler", "AppleM2ScalerCSCDriver", base, vDict{
 			{"IOSurfaceAcceleratorCapabilitiesDict", vDict{
 				{"IOSurfaceAcceleratorFilterHorizontalTapsCount", vNum(2)},
 				{"IOSurfaceAcceleratorFilterVerticalTapsCount", vNum(2)},
@@ -352,14 +352,16 @@ func cameraServices(id *ids) []*regNode {
 				{"IOSurfaceAcceleratorCapabilitiesMinDestHeight", vNum(2)},
 			}},
 		}, id),
-		service("iRunCamera", "AppleCamera", base, vDict{{"FirmwareLoaded", vBool(true)}}, id),
+		service("iDroidCamera", "AppleCamera", base, vDict{{"FirmwareLoaded", vBool(true)}}, id),
 	}
 }
 
 func buildRegistry(dt *dtNode, camera bool) *regNode {
 	id := &ids{0x100000100}
 	deviceFills, deviceAdded = nil, phoneAdded
-	if m, _ := dt.prop("model"); strings.HasPrefix(cstr(m), "Watch") {
+	m, _ := dt.prop("model")
+	watch := strings.HasPrefix(cstr(m), "Watch")
+	if watch {
 		deviceFills, deviceAdded = watchFills, watchAdded
 	}
 	tree := dtToNodes(dt, id)
@@ -439,29 +441,13 @@ func buildRegistry(dt *dtNode, camera bool) *regNode {
 	// the sensor is AppleMultitouchSPI, whose frames a user-space plug-in turns into events
 	// with firmware and calibration that are not here; a touch screen that reports
 	// finished digitizer events is what the host's touches amount to. Buttons: the side
-	// and volume buttons, keys of the consumer page. Keyboard: a physical keyboard, keys
-	// of the keyboard page (usage 0x06, the Keyboard usage) — an external keyboard, not
-	// built in, so the software keyboard stays available when none is attached. The
-	// host's keys arrive over the panel link and ikernel queues them on the service of
-	// their usage page (kernel/iokit.cpp).
-	hidChain := append([]string{"IOHIDEventDriver", "IOHIDEventService"}, base...)
-	hid := func(name, product string, page, usage uint64, extra vDict) *regNode {
-		props := vDict{{"IOClass", vStr("IOHIDEventDriver")}, {"IOProviderClass", vStr("IOHIDInterface")},
-			{"IOUserClientClass", vStr("IOHIDEventServiceUserClient")},
-			{"HIDServiceSupport", vBool(true)}, {"Built-In", vBool(true)},
-			{"Transport", vStr("SPI")}, {"Product", vStr(product)}, {"Manufacturer", vStr("Apple Inc.")},
-			{"VendorID", vNum(0x05AC)}, {"ProductID", vNum(0)}, {"LocationID", vNum(0)},
-			{"PrimaryUsagePage", vNum(page)}, {"PrimaryUsage", vNum(usage)},
-			{"DeviceUsagePairs", vArray{vDict{{"DeviceUsagePage", vNum(page)}, {"DeviceUsage", vNum(usage)}}}},
-			{"ReportInterval", vNum(8333)}}
-		for _, e := range extra {
-			props.set(e.k, e.v)
-		}
-		return &regNode{name: name, class: "IOHIDEventDriver", chain: hidChain, planes: 1, id: id.take(), props: props}
+	// and volume buttons, keys of the consumer page.
+	services = append(services, hidService(id, "touchscreen", "Touchscreen", 0x0D, 0x04, vDict{{"DisplayIntegrated", vBool(true)}}))
+	services = append(services, hidService(id, "buttons", "Buttons", 0x0C, 0x01, nil))
+	// The motion sensors: the phone's (a watch's are not fed by anything yet).
+	if !watch {
+		services = append(services, motionServices(id)...)
 	}
-	services = append(services, hid("touchscreen", "Touchscreen", 0x0D, 0x04, vDict{{"DisplayIntegrated", vBool(true)}}))
-	services = append(services, hid("buttons", "Buttons", 0x0C, 0x01, nil))
-	services = append(services, hid("keyboard", "Keyboard", 0x07, 0x06, vDict{{"Built-In", vBool(false)}}))
 
 	services = append(services, batteryService(id))
 
@@ -553,7 +539,7 @@ func batteryService(id *ids) *regNode {
 				{"AppleRawCurrentCapacity", vNum(0)}, {"StateOfCharge", vNum(0)},
 				{"Voltage", vNum(0)}, {"CycleCount", vNum(0)}}},
 			// Stable synthetic serial: Android's gauge does not report a battery serial.
-			{"Serial", vStr("IRUNBATTERY001")}}, id)
+			{"Serial", vStr("IDROIDBATTERY001")}}, id)
 }
 
 // ---- OSSerializeBinary ----
@@ -566,6 +552,36 @@ const (
 type ser struct{ out []byte }
 
 func (s *ser) word(w uint32) { s.out = le.AppendUint32(s.out, w) }
+func hidService(id *ids, name, product string, page, usage uint64, extra vDict) *regNode {
+	props := vDict{{"IOClass", vStr("IOHIDEventDriver")}, {"IOProviderClass", vStr("IOHIDInterface")},
+		{"IOUserClientClass", vStr("IOHIDEventServiceUserClient")},
+		{"HIDServiceSupport", vBool(true)}, {"Built-In", vBool(true)},
+		{"Transport", vStr("SPI")}, {"Product", vStr(product)}, {"Manufacturer", vStr("Apple Inc.")},
+		{"VendorID", vNum(0x05AC)}, {"ProductID", vNum(0)}, {"LocationID", vNum(0)},
+		{"PrimaryUsagePage", vNum(page)}, {"PrimaryUsage", vNum(usage)},
+		{"DeviceUsagePairs", vArray{vDict{{"DeviceUsagePage", vNum(page)}, {"DeviceUsage", vNum(usage)}}}},
+		{"ReportInterval", vNum(8333)}}
+	for _, e := range extra {
+		props.set(e.k, e.v)
+	}
+	return &regNode{name: name, class: "IOHIDEventDriver", chain: cat(base, "IOHIDEventDriver", "IOHIDEventService"),
+		planes: 1, id: id.take(), props: props}
+}
+
+// Motion: the AOP's sensors with the usage pairs the DeviceTree gives them (device-usage-page,
+// device-usage of aop/iop-aop-nub/accel, gyro, compass), and what the AOP works out from them
+// itself, as locationd looks it up: device motion on Apple's motion page (whose latest sample
+// locationd reads through IOHIDLib's FastPath) and the sensor page's device orientation. All
+// fed by the host's sensors.
+func motionServices(id *ids) []*regNode {
+	return []*regNode{hidService(id, "accel", "Accelerometer", 0xFF00, 0x03, nil),
+		hidService(id, "gyro", "Gyro", 0xFF00, 0x09, nil),
+		hidService(id, "compass", "Compass", 0xFF00, 0x0A, nil),
+		hidService(id, "devicemotion", "Device Motion", 0xFF0C, 0x05, vDict{
+			{"IOCFPlugInTypes", vDict{{"0B842ADD-C395-4352-95F6-6585EB515623", vStr("IOHIDFamily.kext/PlugIns/IOHIDLib.plugin")}}}}),
+		hidService(id, "orientation", "Device Orientation", 0x20, 0x8A, nil)}
+}
+
 func (s *ser) bytes(b []byte) {
 	s.out = append(s.out, b...)
 	for len(s.out)%4 != 0 {
@@ -659,7 +675,7 @@ func makeRegistry(devicetree, out string, camera bool) error {
 
 // Bump whenever what buildRegistry makes changes: a root made before is made again at its
 // next boot (refreshRegistry).
-const registryVersion = "4\n"
+const registryVersion = "5\n"
 
 // The same for what buildRegistry makes of a watch's tree alone, so that a change there makes
 // the watches' registries again and leaves the phones' (which keep no tree to make one from
@@ -677,7 +693,7 @@ func stampFor(dt *dtNode) string {
 // Where a root keeps its registry, the stamp of the version that made it, and the device
 // tree it was made from.
 const (
-	registryDir   = "System/Library/Caches/irun"
+	registryDir   = "System/Library/Caches/idroid"
 	registryFile  = "registry.bin"
 	registryStamp = "registry.version"
 	registryTree  = "DeviceTree"
@@ -708,8 +724,8 @@ func refreshRegistry(root, tree string) (bool, error) {
 		return false, fmt.Errorf("read retained device tree: %w", keptErr)
 	}
 	switch string(stamp) {
-	case "", "1\n", "2\n":
-		return true, migrateBatteryRegistry(dir)
+	case "", "1\n", "2\n", "3\n", "4\n":
+		return true, migrateRegistry(dir)
 	default:
 		return false, fmt.Errorf("cannot migrate registry version %q without its device tree", stamp)
 	}

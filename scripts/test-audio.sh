@@ -10,15 +10,15 @@
 # Needs scripts/build.sh, scripts/build-audio.sh and scripts/build-guest.sh to have run.
 set -e
 cd "$(dirname "$0")/.."
-IRUN_TARGET=shell
-export IRUN_TARGET
+IDROID_TARGET=shell
+export IDROID_TARGET
 . scripts/device.sh
 CACHE=$D/root/System/Library/xpc/launchd.plist
 dkill
 # Refresh the launchd cache to the current prune version before backing it up so scripts/boot.sh
 # does not re-prune launchd.plist from .orig (dropping the tone job) and the exit trap restores a
 # cache matching the current prune stamp.
-adb push -q build/android/irun-kernel $D/irun-kernel >/dev/null
+adb push -q build/android/ikernel $D/ikernel >/dev/null
 scripts/install-dns.sh
 scripts/prepare-data.sh >/dev/null
 T=$(mktemp -d)
@@ -26,14 +26,14 @@ adb pull -q $CACHE "$T/was.plist" >/dev/null
 python3 - "$T" <<'EOF'
 import plistlib, shutil, sys
 t = sys.argv[1]
-key = "/System/Library/LaunchDaemons/dev.irun.tone.plist"
+key = "/System/Library/LaunchDaemons/dev.idroid.tone.plist"
 cache = plistlib.load(open(t + "/was.plist", "rb"))
 if cache["LaunchDaemons"].pop(key, None) is None:
     shutil.copy(t + "/was.plist", t + "/without.plist")  # as the firmware has it, byte for byte
 else:  # left by a run that did not finish
     plistlib.dump(cache, open(t + "/without.plist", "wb"), fmt=plistlib.FMT_BINARY)
 cache["LaunchDaemons"][key] = {
-    "Label": "dev.irun.tone", "UserName": "mobile", "RunAtLoad": True, "POSIXSpawnType": "Interactive",
+    "Label": "dev.idroid.tone", "UserName": "mobile", "RunAtLoad": True, "POSIXSpawnType": "Interactive",
     "ProgramArguments": ["/usr/local/bin/tone", "16", "4", "440"],  # 16 s after it starts: 4 s of 440 Hz
     "StandardOutPath": "/private/var/tmp/tone.log", "StandardErrorPath": "/private/var/tmp/tone.log"}
 plistlib.dump(cache, open(t + "/with.plist", "wb"), fmt=plistlib.FMT_BINARY)

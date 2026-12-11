@@ -12,7 +12,7 @@
 
 #include "path.h"
 
-namespace irun::darwin {
+namespace idroid::darwin {
 
 int err(int e) {
   if (e >= 1 && e <= 34 && e != 11) return e;
@@ -106,7 +106,7 @@ void stat_from_linux(const struct ::stat& s, stat64_* o) {
 
 
 namespace {
-constexpr const char* kModeAttr = "user.irun.mode";
+constexpr const char* kModeAttr = "user.idroid.mode";
 }
 
 int set_guest_mode(const char* host_path, int fd, uint32_t mode, bool follow) {
@@ -129,10 +129,10 @@ int set_guest_mode(const char* host_path, int fd, uint32_t mode, bool follow) {
   return 0;
 }
 
-constexpr const char* kOwnerAttr = "user.irun.owner";
-constexpr const char* kFlagsAttr = "user.irun.flags";
+constexpr const char* kOwnerAttr = "user.idroid.owner";
+constexpr const char* kFlagsAttr = "user.idroid.flags";
 
-// Files on the immutable System volume or /dev never carry user.irun.* xattrs and are
+// Files on the immutable System volume or /dev never carry user.idroid.* xattrs and are
 // always owned by root (0:0) with host permissions and flags == 0. Skipping xattr queries
 // on them avoids three getxattr syscalls per stat/getattrlist during LaunchServices and
 // dyld scans.
@@ -236,4 +236,4 @@ void apply_guest_mode(struct ::stat& st, const char* host_path, int fd, bool fol
                       : (follow ? getxattr(host_path, kModeAttr, &v, 2) : lgetxattr(host_path, kModeAttr, &v, 2));
   if (n == 2) st.st_mode = (st.st_mode & S_IFMT) | (v & 07777);
 }
-}  // namespace irun::darwin
+}  // namespace idroid::darwin

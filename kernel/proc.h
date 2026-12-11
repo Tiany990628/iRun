@@ -10,7 +10,7 @@
 
 #include "trap.h"
 
-namespace irun::proc {
+namespace idroid::proc {
 
 // Sets up the process table with the first process (pid 1, task 0).
 void init_first(int32_t pid);
@@ -42,7 +42,7 @@ trap::Sys getppid();
 // The guest path of a process's executable (false: no such process).
 bool path_of(int32_t pid, char* out, size_t cap);
 int32_t ppid_of(int32_t pid);
-// iRun currently runs all guest processes in launchd's process group.
+// iDroid currently runs all guest processes in launchd's process group.
 inline constexpr int32_t kProcessGroup = 1;
 // The task index of a live process (-1: none or exited).
 int task_of_pid(int32_t pid);  // -1: no such process
@@ -103,4 +103,4 @@ int task_suspend_resume(int task, bool suspend);
 int darwin_signal_to_linux(int sig);
 int linux_signal_to_darwin(int sig);
 
-}  // namespace irun::proc
+}  // namespace idroid::proc

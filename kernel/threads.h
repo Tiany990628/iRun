@@ -8,7 +8,7 @@
 
 #include "trap.h"
 
-namespace irun::threads {
+namespace idroid::threads {
 
 struct GuestRegs {
   uint64_t x[8];
@@ -41,4 +41,4 @@ void kevent_request(bool manager);
 // A workloop has events or a thread request: make sure a thread will serve it.
 void workloop_request(uint64_t id, int32_t qos);
 
-}  // namespace irun::threads
+}  // namespace idroid::threads

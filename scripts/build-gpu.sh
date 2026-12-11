@@ -20,7 +20,7 @@
 #           ikernel --gpu-record reads: build/gpu/host/bin/record-device.
 #   driver  what gpu-host --driver takes, where the device's own driver is below metal2vulkan's
 #           floor (Qualcomm's for the Adreno 740: no shaderInt64): Mesa's Turnip built for Android
-#           on KGSL, libirun_vulkan.so (gpu/host/vulkan_shim.c) and libadrenotools' hooks, in
+#           on KGSL, libidroid_vulkan.so (gpu/host/vulkan_shim.c) and libadrenotools' hooks, in
 #           build/gpu/driver, which build-apk.sh packs beside the host. Needs Meson, Python's mako,
 #           packaging and pyyaml, flex, bison, glslangValidator and a compiler for this machine
 #           (Mesa builds tools of its own with it), and CMake. TURNIP=FILE takes a
@@ -172,11 +172,11 @@ build_driver() {
     # libvulkan.so.1: gpu-host.cpp (use_driver) says why.
     "$CC_aarch64_linux_android" -std=c11 -O2 -Wall -Wextra -Werror -fPIC \
         -I "$GPU_SRC/libadrenotools/include" -c "$REPO/gpu/host/vulkan_shim.c" -o "$A/vulkan_shim.o"
-    "$CXX_aarch64_linux_android" -shared -o "$A/libirun_vulkan.so" "$A/vulkan_shim.o" \
+    "$CXX_aarch64_linux_android" -shared -o "$A/libidroid_vulkan.so" "$A/vulkan_shim.o" \
         -Wl,-soname,libvulkan.so.1 -Wl,--version-script,"$REPO/gpu/host/vulkan_shim.map" \
         -Wl,--exclude-libs,ALL "$A/libadrenotools.a" "$A/lib/linkernsbypass/liblinkernsbypass.a" \
         -landroid -ldl -llog -static-libstdc++
-    "$NDK_BIN/llvm-strip" -o "$D/libirun_vulkan.so" "$A/libirun_vulkan.so"
+    "$NDK_BIN/llvm-strip" -o "$D/libidroid_vulkan.so" "$A/libidroid_vulkan.so"
     if [ -n "${TURNIP:-}" ]; then
         if [ ! -s "${TURNIP_NOTICES:-}" ]; then
             echo "TURNIP=$TURNIP needs TURNIP_NOTICES=FILE: its Mesa, and the copyright notices and terms of what is built into it" >&2

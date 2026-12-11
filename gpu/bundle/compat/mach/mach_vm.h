@@ -2,8 +2,8 @@
 
 // The iOS SDK's <mach/mach_vm.h> is one #error line; libsystem_kernel exports the calls all the
 // same. The ones the bundle makes, declared as XNU's mach_vm.defs gives them.
-#ifndef IRUN_COMPAT_MACH_VM_H_
-#define IRUN_COMPAT_MACH_VM_H_
+#ifndef IDROID_COMPAT_MACH_VM_H_
+#define IDROID_COMPAT_MACH_VM_H_
 
 #include <mach/mach.h>
 #include <mach/vm_region.h>

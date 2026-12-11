@@ -18,7 +18,7 @@
 #include "memobj.h"
 #include "shm.h"
 
-namespace irun::vm {
+namespace idroid::vm {
 namespace {
 
 constexpr uint64_t kPages = (kGuestHi - kGuestLo) / kPage;
@@ -438,4 +438,4 @@ bool write_held(uint64_t addr) {
   return monotonic_ns() - g_released_ns.load() < 2 * 1000000000ll;
 }
 
-}  // namespace irun::vm
+}  // namespace idroid::vm

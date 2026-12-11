@@ -6,7 +6,7 @@
 #include <cstdarg>
 #include <cstdint>
 
-namespace irun {
+namespace idroid {
 
 enum class Log : uint32_t {
   kTrap = 1u << 0,     // every trap with arguments and result
@@ -38,9 +38,9 @@ void logf(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 void vlogf(const char* fmt, va_list ap);
 [[noreturn]] void fatal(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
-}  // namespace irun
+}  // namespace idroid
 
 #define ILOG(kind, ...)                                     \
   do {                                                      \
-    if (::irun::log_on(::irun::Log::kind)) ::irun::logf(__VA_ARGS__); \
+    if (::idroid::log_on(::idroid::Log::kind)) ::idroid::logf(__VA_ARGS__); \
   } while (0)

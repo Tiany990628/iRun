@@ -9,7 +9,7 @@
 
 #include "trap.h"
 
-namespace irun::mig {
+namespace idroid::mig {
 
 enum class Kobj : uint8_t { kNone, kTask, kHost, kHostPriv, kThread, kClock, kSemaphore, kIoMain, kMemEntry, kIoObject, kIoIterator, kIoConnect, kFileport, kIoSurface, kVoucher, kWorkInterval, kIoInterest };
 
@@ -60,4 +60,4 @@ struct ReplySpec {
 uint64_t serve(trap::Ctx& c, Kobj kind, const Request& rq, uint8_t* out, uint32_t cap,
                uint32_t* out_size, uint64_t* reply_notifier);
 
-}  // namespace irun::mig
+}  // namespace idroid::mig

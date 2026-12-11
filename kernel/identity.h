@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Which device the firmware in the root is for: what sysctl and the framebuffer report.
-// fwprep writes it beside the IOKit registry (/System/Library/Caches/irun/identity, lines
+// fwprep writes it beside the IOKit registry (/System/Library/Caches/idroid/identity, lines
 // of key=value) from the device tree and the root's SystemVersion.plist; a root without
 // the file is the phone's (iPhone14,7 on iOS 27.2.1), as every root was before there was one.
 #pragma once
 #include <cstdint>
 
-namespace irun::identity {
+namespace idroid::identity {
 
 struct Identity {
   char machine[32] = "iPhone14,7";      // hw.machine, hw.product
@@ -23,7 +23,7 @@ struct Identity {
 
 // Read once a process, from the root set at start.
 const Identity& get();
-// Whether the root is a phone's (the firmware iRun was made for).
+// Whether the root is a phone's (the firmware iDroid was made for).
 bool phone();
 
-}  // namespace irun::identity
+}  // namespace idroid::identity

@@ -10,18 +10,32 @@
 //     bytes of RGBA (sent when the picture is not the one sent last);
 //   the panel's power: u32 'IDPW', u32 on, u32 refresh rate, u32 0 (off: the screen is dark
 //     whatever the last frame was; the rate, in Hz, is how often iOS draws at most, which
-//     is what the client's screen should refresh at: 0 from a server that does not say).
-// Client to server, 20 bytes each:
+//     is what the client's screen should refresh at: 0 from a server that does not say);
+//   a motion sensor's rate: u32 'IDSR', u32 sensor (1 accelerometer, 2 gyro, 3 magnetometer,
+//     4 device motion, 5 orientation), u32 microseconds between the samples iOS wants of it,
+//     0: none (sensor off), u32 0. Sent when it changes and, for the sensors that are on, to
+//     a client that connects.
+// Client to server, 20 bytes each but 'IDDM':
 //   a touch change: u32 'IDTC', u32 finger, u32 phase (0 down, 1 move, 2 up, 3 cancel), f32 x,
 //     f32 y (0..1 across the panel, origin top left);
-//   when the touch changes that follow happened: u32 'IDTM', u64 nanoseconds of the
-//     host's monotonic clock (CLOCK_MONOTONIC, which Android's input events are stamped
-//     with), u64 0. A screen gives a frame's samples all at once: without their times iOS
-//     sees them bunched, and a finger's speed is taken from the times. 0, and a client
-//     that never says: each happened when it arrived;
+//   when the touch changes and sensor samples that follow happened: u32 'IDTM', u64
+//     nanoseconds of the host's monotonic clock (CLOCK_MONOTONIC, which Android's input
+//     events are stamped with), u64 0. A screen gives a frame's samples all at once:
+//     without their times iOS sees them bunched, and a finger's speed is taken from the
+//     times. 0, and a client that never says: each happened when it arrived;
 //   a button change: u32 'IDKY', u32 HID usage page, u32 usage, u32 down, u32 0;
 //   a wheel's turn: u32 'IDCR', f32 how far (a watch's Digital Crown: positive scrolls
 //     down, in the units of a scroll event, about a point each), then zeros;
+//   a motion sensor's sample: u32 'IDSN', u32 sensor (as 'IDSR'), f32 x, f32 y, f32 z, in
+//     iOS's terms: the device's axes (x to the right, y to the top of the screen, z out of
+//     it), and g (the phone lying face up reads z -1), radians a second (counterclockwise
+//     about the axis seen from its end), microtesla. Orientation: x is which way up the phone
+//     is held, as UIDeviceOrientation numbers it (1 portrait, 2 upside down, 3 landscape with
+//     the top to the left, 4 to the right, 5 face up, 6 face down), sent when it changes;
+//   a device motion sample, 48 bytes: u32 'IDDM', f32 attitude (a quaternion x, y, z, w, from
+//     a reference frame with z vertical to the device's axes), f32 rotation rate x, y, z
+//     (radians a second, without the gyro's bias), f32 user acceleration x, y, z (g, without
+//     gravity, as the accelerometer's), u32 0;
 //   which pictures it takes: u32 'IDNP', u32 1, then zeros: none that the GPU's host shows
 //     itself (the display link, kernel/display_link.h), which the app that shows those has
 //     no use for. With u32 0, every picture again.
@@ -30,23 +44,11 @@
 //
 // The speaker ends at a second socket, on the port after the panel's. The audio driver in
 // the guest (guest/audio) writes what the audio server mixes for the built-in speaker to
-// /dev/irun-audio: 16 bytes that say what the samples are (u32 'IDAU', u32 sample rate,
+// /dev/idroid-audio: 16 bytes that say what the samples are (u32 'IDAU', u32 sample rate,
 // u32 channels, u32 bits per sample), then interleaved PCM, one write per IO cycle while
 // there is sound. The process that opens the device (audiomxd) serves the socket: a client
 // gets the 16 bytes, then the samples as they are played. One that does not keep up loses
 // whole cycles, never part of one.
-//
-// The microphone ends at a third socket, on the port after the speaker's. The client
-// (the Android app, app/src/.../AudioRecordLink.java) sends the same 16 bytes first
-// (u32 'IDAU', u32 sample rate, u32 channels, u32 bits per sample: 48 kHz, 1 channel,
-// 16-bit, the one format the guest's driver takes), then interleaved PCM as it is
-// captured. The guest reads it from /dev/irun-audio-in: samples the guest has not read
-// yet are dropped, never queued, so a client that sends while nothing records loses
-// them, and the guest hears silence where none arrived. The driver also writes the
-// recording demand on the device (8 bytes, u32 'IDAR' then 1/0, when its input stream
-// starts and stops); ikernel forwards it to the client, which captures only while iOS
-// records, and a client hears the demand as it stands when it connects — so the Android
-// microphone indicator is on only while something in iOS records.
 //
 // The battery's fuel gauge uses a Unix socket in the Android app's private directory.
 // The host's battery (Android's BatteryManager) is the phone's. The client writes one 40-byte
@@ -59,18 +61,23 @@
 #pragma once
 #include <cstdint>
 
-namespace irun::hostlink {
+namespace idroid::hostlink {
 
 inline constexpr int kDefaultPort = 27042;
 extern int g_port;        // --panel-port; 0: no socket
 extern int g_refresh_hz;  // --refresh: the panel's refresh rate
 
+// The motion sensors, by their number in 'IDSR' and 'IDSN'.
+enum Sensor : int { kAccelerometer = 1, kGyro = 2, kMagnetometer = 3, kDeviceMotion = 4, kOrientation = 5 };
+inline constexpr int kSensors = 5;
+
 struct Input {
-  enum Kind : uint32_t { kTouch, kKey, kDisconnected, kWheel } kind;
+  enum Kind : uint32_t { kTouch, kKey, kDisconnected, kWheel, kSensor, kDeviceMotion } kind;
   int source;  // panel connection that owns the contact until lift or disconnect
-  uint32_t a, b;  // touch: finger, phase; key: usage page << 16 | usage, down
-  float x, y;     // touch; wheel: y, how far
-  uint64_t time_ns;  // touch: when, on the host's monotonic clock (0: now)
+  uint32_t a, b;  // touch: finger, phase; key: usage page << 16 | usage, down; sensor: Sensor
+  float x, y, z;  // touch: x, y; wheel: y, how far; sensor: x, y, z
+  float motion[10];  // device motion: attitude x, y, z, w, rotation rate, user acceleration
+  uint64_t time_ns;  // touch, sensor, device motion: when, on the host's monotonic clock (0: now)
 };
 using InputSink = void (*)(const Input&);
 
@@ -87,6 +94,9 @@ void battery_after_fork(bool child);
 
 // The panel is switched on or off (it starts on).
 void power(bool on);
+
+// How often iOS wants a motion sensor's samples (microseconds between them, 0: none).
+void sensor_interval(Sensor sensor, uint32_t us);
 
 // The picture: what the framebuffer shows now, BGRA8 or RGBA16F rows. The link
 // reads it between lock and unlock (lock: false if there is none), when it is told the
@@ -106,23 +116,17 @@ void changed(bool shown_by_host = false);
 
 // Opens the speaker (kAudioDevice in devfs): the descriptor the guest writes to, with
 // O_CLOEXEC if asked. Writes never wait. -1 with errno on failure.
-inline constexpr char kAudioDevice[] = "/dev/irun-audio";
+inline constexpr char kAudioDevice[] = "/dev/idroid-audio";
 int audio_open(bool cloexec);
 
-// Opens the microphone (kAudioInDevice in devfs): the descriptor the guest reads from,
-// with O_CLOEXEC if asked. Reads never wait for the client: what has not arrived is
-// simply not there. -1 with errno on failure.
-inline constexpr char kAudioInDevice[] = "/dev/irun-audio-in";
-int audio_in_open(bool cloexec);
-
 // The speaker's volume, from the driver in the guest to the app that plays its sound:
-// /dev/irun-volume, 8-byte records, u32 'IDVL' and f32 (0..1), one when iOS's volume
+// /dev/idroid-volume, 8-byte records, u32 'IDVL' and f32 (0..1), one when iOS's volume
 // changes. The app reads them from a socket beside the root (g_volume_socket).
-inline constexpr char kVolumeDevice[] = "/dev/irun-volume";
+inline constexpr char kVolumeDevice[] = "/dev/idroid-volume";
 inline constexpr uint32_t kVolumeMagic = 0x4C564449;  // 'IDVL'
 extern const char* g_volume_socket;
 int volume_open(bool cloexec);
 void volume_before_fork();
 void volume_after_fork(bool child);
 
-}  // namespace irun::hostlink
+}  // namespace idroid::hostlink

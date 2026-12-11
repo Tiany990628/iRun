@@ -22,7 +22,7 @@
 #include "signals.h"
 #include "gen/mig_names.inc"
 
-namespace irun::mig {
+namespace idroid::mig {
 namespace {
 
 
@@ -737,4 +737,4 @@ uint64_t serve(trap::Ctx& c, Kobj kind, const Request& rq, uint8_t* out, uint32_
   return 0;
 }
 
-}  // namespace irun::mig
+}  // namespace idroid::mig

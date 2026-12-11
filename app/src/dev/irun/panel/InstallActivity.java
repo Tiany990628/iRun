@@ -4,26 +4,20 @@ package dev.irun.panel;
 
 import android.app.Activity;
 import android.content.ClipData;
-import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.Locale;
 
 /**
- * A file shared to iRun (ACTION_SEND, SEND_MULTIPLE) or opened with it (ACTION_VIEW),
+ * An IPA file shared to iRun (ACTION_SEND, SEND_MULTIPLE) or opened with it (ACTION_VIEW),
  * from a file manager or any app: handed to MainActivity, which comes to the front (starting
- * iOS if it is not running). An IPA is installed (Installer); any other file is sent to
- * iOS's Files (FileTransfer). Nothing of its own shows.
+ * iOS if it is not running) and has it installed (Installer). Nothing of its own shows.
  */
 public final class InstallActivity extends Activity {
-    @Override
-    protected void attachBaseContext(Context base) {
-        super.attachBaseContext(LocaleHelper.wrap(base));
-    }
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -39,6 +33,12 @@ public final class InstallActivity extends Activity {
         }
         ClipData clip = null;
         for (Uri u : files(getIntent())) {
+            String name = Installer.displayName(this, u);
+            // A provider that does not say the name: the contents decide (Installer).
+            if (name != null && !name.toLowerCase(Locale.ROOT).endsWith(".ipa")) {
+                Toast.makeText(this, getString(R.string.ipa_not_ipa, name), Toast.LENGTH_LONG).show();
+                continue;
+            }
             if (clip == null) clip = ClipData.newRawUri(null, u);
             else clip.addItem(new ClipData.Item(u));
         }

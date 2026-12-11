@@ -73,7 +73,7 @@ int main(void) {
 
   // 2. chflags / fchflags / stat / fstat / getattrlist(ATTR_CMN_FLAGS) + Sandbox 0x105.
   {
-    char tmpl[] = "/tmp/irun_bootfixes_XXXXXX";
+    char tmpl[] = "/tmp/idroid_bootfixes_XXXXXX";
     int fd = mkstemp(tmpl);
     int ok = 0;
     if (fd >= 0) {
@@ -208,7 +208,7 @@ int main(void) {
 
   // 9. fsync validates fd (no-op on open fd, EBADF on invalid fd) and sync returns cleanly.
   {
-    char tmpl[] = "/tmp/irun_fsync_XXXXXX";
+    char tmpl[] = "/tmp/idroid_fsync_XXXXXX";
     int fd = mkstemp(tmpl);
     int r1 = fd >= 0 ? fsync(fd) : -1;
     errno = 0;

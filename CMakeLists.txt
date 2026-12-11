@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 cmake_minimum_required(VERSION 3.22)
-project(irun LANGUAGES CXX ASM)
+project(idroid LANGUAGES CXX ASM)
 
 # Android arm64 only: configure with the NDK toolchain (scripts/build.sh).
 set(CMAKE_CXX_STANDARD 20)
@@ -10,7 +10,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_compile_options(-Wall -Wextra -Wno-unused-parameter -fno-exceptions -fno-rtti
                     -fno-stack-protector -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0)
 
-add_executable(irun-kernel
+add_executable(ikernel
   kernel/main.cpp
   kernel/log.cpp
   kernel/darwin.cpp
@@ -44,5 +44,5 @@ add_executable(irun-kernel
   kernel/threads.cpp
   kernel/kevent.cpp
 )
-target_include_directories(irun-kernel PRIVATE kernel)
-target_link_options(irun-kernel PRIVATE -static)
+target_include_directories(ikernel PRIVATE kernel)
+target_link_options(ikernel PRIVATE -static)

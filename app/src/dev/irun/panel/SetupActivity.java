@@ -6,7 +6,6 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
-import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
@@ -38,7 +37,7 @@ import java.util.Locale;
  * like. MainActivity opens it while Setup.needed says so.
  */
 public final class SetupActivity extends Activity {
-    private enum Step { LANGUAGE, WELCOME, DEVICE, GPU, BACKGROUND, FIRMWARE, FIRST_BOOT }
+    private enum Step { WELCOME, DEVICE, GPU, BACKGROUND, FIRMWARE, FIRST_BOOT }
 
     private static final int WHITE = 0xFFF5F5F7, GREY = 0xFF8E8E93, GREEN = 0xFF3DDC84, AMBER = 0xFFFFB340,
             RED = 0xFFFF453A, CARD = 0xFF1C1C1E;
@@ -50,19 +49,15 @@ public final class SetupActivity extends Activity {
     private ScrollView scroll;
     private Button back, next;
 
-    /** The GPU's answer, once asked (it takes a few seconds). */
+    /** The GPU's answer, once asked (it takes a few seconds), and the device it was asked for: a watch's can differ. */
     private static Gpu.Probe gpu;
+    private static Device gpuFor;
     private static boolean probing;
 
     // The firmware step's moving parts, updated in place while a download runs.
     private ProgressBar progress;
     private TextView progressText, progressDetail;
     private String firmwareShape;
-
-    @Override
-    protected void attachBaseContext(Context base) {
-        super.attachBaseContext(LocaleHelper.wrap(base));
-    }
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -157,7 +152,6 @@ public final class SetupActivity extends Activity {
         next.setEnabled(true);
         next.setOnClickListener(v -> go(Step.values()[step.ordinal() + 1]));
         switch (step) {
-            case LANGUAGE: language(); break;
             case WELCOME: welcome(); break;
             case DEVICE: device(); break;
             case GPU: gpu(); break;
@@ -169,28 +163,6 @@ public final class SetupActivity extends Activity {
     }
 
     // ---- the steps ----
-
-    /** The language, first: what the rest of the guide (and the settings) speak. */
-    private void language() {
-        title.setText(R.string.language_title);
-        text(body, getString(R.string.language_body), 16, WHITE);
-        String choice = LocaleHelper.choice(this);
-        languageOption(LocaleHelper.ENGLISH, getString(R.string.language_english), choice);
-        languageOption(LocaleHelper.TRADITIONAL, getString(R.string.language_chinese), choice);
-        languageOption(LocaleHelper.SYSTEM, getString(R.string.language_system), choice);
-    }
-
-    /** One language to pick: the current one marked; picking it applies it at once. */
-    private void languageOption(String tag, String name, String choice) {
-        Button b = button(body, (tag.equals(choice) ? "✓ " : "") + name, v -> {
-            LocaleHelper.setChoice(this, tag);
-            recreate();
-        });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(8);
-        b.setLayoutParams(lp);
-    }
 
     private void welcome() {
         title.setText(words(getText(R.string.welcome_title)));
@@ -259,6 +231,7 @@ public final class SetupActivity extends Activity {
     private void gpu() {
         title.setText(words(getText(R.string.gpu_title)));
         text(body, getString(R.string.gpu_body), 16, WHITE);
+        if (gpuFor != Device.current(this) && !probing) gpu = null;
         if (gpu == null) {
             ProgressBar spinner = new ProgressBar(this);
             spinner.setIndeterminateTintList(ColorStateList.valueOf(GREEN));
@@ -268,10 +241,12 @@ public final class SetupActivity extends Activity {
             if (!probing) {
                 probing = true;
                 final android.content.Context app = getApplicationContext();
+                final Device asked = Device.current(this);
                 new Thread(() -> {
                     Gpu.Probe p = Gpu.probe(app);
                     main.post(() -> {
                         gpu = p;
+                        gpuFor = asked;
                         probing = false;
                         if (step == Step.GPU && !isFinishing()) render();
                     });
@@ -279,8 +254,9 @@ public final class SetupActivity extends Activity {
             }
             return;
         }
-        int what = gpu == Gpu.Probe.YES ? R.string.gpu_ok : gpu == Gpu.Probe.NO_HOST ? R.string.gpu_no_host : R.string.gpu_refused;
-        item(R.string.gpu_title, getString(what), gpu == Gpu.Probe.YES ? GREEN : AMBER);
+        int what = gpu == Gpu.Probe.YES ? R.string.gpu_ok : gpu == Gpu.Probe.APPS ? R.string.gpu_apps
+                : gpu == Gpu.Probe.NO_HOST ? R.string.gpu_no_host : R.string.gpu_refused;
+        item(R.string.gpu_title, getString(what), gpu == Gpu.Probe.YES || gpu == Gpu.Probe.APPS ? GREEN : AMBER);
     }
 
     private void background() {

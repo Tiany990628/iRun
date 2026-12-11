@@ -11,7 +11,7 @@
 
 #include "path.h"
 
-namespace irun::identity {
+namespace idroid::identity {
 namespace {
 
 Identity g_id;
@@ -39,7 +39,7 @@ const Identity& get() {
   if (g_loaded) return g_id;
   g_loaded = true;
   char hp[path::kMax];
-  if (path::resolve("/System/Library/Caches/irun/identity", true, hp) != 0) return g_id;
+  if (path::resolve("/System/Library/Caches/idroid/identity", true, hp) != 0) return g_id;
   int fd = open(hp, O_RDONLY | O_CLOEXEC);
   if (fd < 0) return g_id;
   char buf[2048];
@@ -65,4 +65,4 @@ const Identity& get() {
 
 bool phone() { return strncmp(get().machine, "iPhone", 6) == 0; }
 
-}  // namespace irun::identity
+}  // namespace idroid::identity

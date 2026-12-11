@@ -8,7 +8,7 @@
 
 #include "trap.h"
 
-namespace irun::kevent {
+namespace idroid::kevent {
 
 trap::Sys kqueue_create();
 void socket_connecting(int fd);
@@ -43,4 +43,4 @@ bool workq_pending(bool manager);
 // Logs this process's last delivered events and recent changes (for crash reports).
 void dump_recent();
 
-}  // namespace irun::kevent
+}  // namespace idroid::kevent

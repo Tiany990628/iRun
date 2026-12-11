@@ -9,11 +9,11 @@ extern OSStatus BWCMSampleBufferCreateCopyWithNewPixelBuffer(
     CMSampleBufferRef sample, CVPixelBufferRef image, CMVideoFormatDescriptionRef *format,
     CMSampleBufferRef *copy);
 
-@interface NSObject (IRunCaptureSink)
+@interface NSObject (IDroidCaptureSink)
 - (NSString *)sinkID;
 @end
 
-@interface IRunPreviewConverter : NSObject {
+@interface IDroidPreviewConverter : NSObject {
   VTPixelTransferSessionRef _transfer;
   CVPixelBufferPoolRef _pool;
   CMVideoFormatDescriptionRef _format;
@@ -22,7 +22,7 @@ extern OSStatus BWCMSampleBufferCreateCopyWithNewPixelBuffer(
 - (CMSampleBufferRef)copyPreview:(CMSampleBufferRef)sample image:(CVPixelBufferRef)source;
 @end
 
-@implementation IRunPreviewConverter
+@implementation IDroidPreviewConverter
 - (CMSampleBufferRef)copyPreview:(CMSampleBufferRef)sample image:(CVPixelBufferRef)source {
   size_t width = CVPixelBufferGetWidth(source), height = CVPixelBufferGetHeight(source);
   if (!_transfer && VTPixelTransferSessionCreate(NULL, &_transfer)) return NULL;
@@ -69,9 +69,9 @@ static void renderPreview(id sink, SEL selector, CMSampleBufferRef sample, id in
     OSType format = source ? CVPixelBufferGetPixelFormatType(source) : 0;
     if (format == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange ||
         format == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange) {
-      IRunPreviewConverter *converter = objc_getAssociatedObject(sink, &converterKey);
+      IDroidPreviewConverter *converter = objc_getAssociatedObject(sink, &converterKey);
       if (!converter) {
-        converter = [[IRunPreviewConverter alloc] init];
+        converter = [[IDroidPreviewConverter alloc] init];
         objc_setAssociatedObject(sink, &converterKey, converter, OBJC_ASSOCIATION_RETAIN);
         [converter release];
       }

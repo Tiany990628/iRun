@@ -18,7 +18,7 @@
 
 #include "log.h"
 
-namespace irun::shm {
+namespace idroid::shm {
 namespace {
 
 // Arena: a header, then memory handed out in size classes (powers of two from 32 bytes to
@@ -238,4 +238,4 @@ void free(void* p) {
   }
 }
 
-}  // namespace irun::shm
+}  // namespace idroid::shm

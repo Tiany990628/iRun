@@ -5,7 +5,7 @@
 #include <pthread.h>
 #include <ucontext.h>
 
-namespace irun {
+namespace idroid {
 
 // At the base of every guest thread's 256 KiB-aligned alternate signal stack.
 // [base, base + kAltStackOffset) sits below sigaltstack so signals can never overwrite
@@ -99,15 +99,15 @@ extern uint32_t g_probe_after;
 void probe_tick();  // every trap: arms the probes at the program's 2000th
 void install_seccomp();
 
-}  // namespace irun
+}  // namespace idroid
 
 // regs: x0..x7, sp, pc, x18
-extern "C" void irun_enter_guest_regs(const uint64_t* regs) __attribute__((noreturn));
+extern "C" void idroid_enter_guest_regs(const uint64_t* regs) __attribute__((noreturn));
 // Userspace fast-svc entry jumped to from rewritten svc #0x80 trampolines (entry.S).
-extern "C" void irun_fast_svc_entry();
+extern "C" void idroid_fast_svc_entry();
 // Fault-contained 32-bit atomic compare-exchange on aligned guest memory (entry.S).
 // Returns 1 on swap, 0 on mismatch (*expected updated), -1 on SIGSEGV/SIGBUS.
-extern "C" int irun_guest_cas32(uint32_t* addr, uint32_t* expected, uint32_t desired);
-extern "C" char irun_guest_cas32_fault_lo[];
-extern "C" char irun_guest_cas32_fault_hi[];
-extern "C" char irun_guest_cas32_recover[];
+extern "C" int idroid_guest_cas32(uint32_t* addr, uint32_t* expected, uint32_t desired);
+extern "C" char idroid_guest_cas32_fault_lo[];
+extern "C" char idroid_guest_cas32_fault_hi[];
+extern "C" char idroid_guest_cas32_recover[];

@@ -76,7 +76,7 @@ static void answer(xpc_connection_t peer, xpc_object_t request) {
   dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
     uint32_t addresses[16] = {0};
     size_t len = sizeof addresses;
-    if (sysctlbyname("net.irun.resolve4", addresses, &len, (void*)q.host, q.host_len) ||
+    if (sysctlbyname("net.idroid.resolve4", addresses, &len, (void*)q.host, q.host_len) ||
         len < 4 || !addresses[0])
       len = 0;
     xpc_object_t results = xpc_array_create(NULL, 0);

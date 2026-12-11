@@ -241,8 +241,8 @@ static void* listen_main(void* arg) {
   (void)arg;
   struct sockaddr_un sa = {0};
   sa.sun_family = AF_UNIX;
-  const size_t n = strlen(IRUN_DISPLAY_LINK_NAME);
-  memcpy(sa.sun_path + 1, IRUN_DISPLAY_LINK_NAME, n);
+  const size_t n = strlen(IDROID_DISPLAY_LINK_NAME);
+  memcpy(sa.sun_path + 1, IDROID_DISPLAY_LINK_NAME, n);
   int ls = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);
   if (ls < 0 || bind(ls, (struct sockaddr*)&sa, (socklen_t)(offsetof(struct sockaddr_un, sun_path) + 1 + n)) != 0 ||
       listen(ls, 1) != 0) {

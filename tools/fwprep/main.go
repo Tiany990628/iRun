@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// fwprep prepares the iOS firmware for iRun: from the IPSW's members the app downloaded
+// fwprep prepares the iOS firmware for iDroid: from the IPSW's members the app downloaded
 // (app/src/.../FirmwareDownload.java) to the root ikernel boots. It is the one place each
 // step is done, on the device and on a computer alike:
 //
-//	fwprep install -firmware DIR -root DIR -irun-kernel PATH [-device MODEL]   all of it (what the app runs)
+//	fwprep install -firmware DIR -root DIR -ikernel PATH [-device MODEL]   all of it (what the app runs)
 //	fwprep cache [-from SRC | -patch-only] [-ldar] [-nopauth] DIR      the shared cache (cache.go)
+//	fwprep registry DEVICETREE OUT.bin                       the IOKit registry (registry.go)
 //	fwprep registry -root DIR [DEVICETREE]                   the root's, again if an older fwprep
 //	                                                         made it (what the app runs at boot)
-//	fwprep data -root DIR -irun-kernel PATH [-lockscreen]        the Data volume's restore leftovers
+//	fwprep data -root DIR -ikernel PATH [-lockscreen]        the Data volume's restore leftovers
 //	                                                         (data.go; scripts/prepare-data.sh)
-//	fwprep job -root DIR                                      iRun's own daemons into launchd's
+//	fwprep job -root DIR                                      iDroid's own daemons into launchd's
 //	                                                         job cache (launchd.go)
 //	fwprep ls IMAGE.aea [PATH], extract, decrypt              looking into the images
 //
@@ -60,7 +61,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, `usage: fwprep install -firmware DIR -root DIR -irun-kernel PATH [-device MODEL]
+	fmt.Fprintln(os.Stderr, `usage: fwprep install -firmware DIR -root DIR -ikernel PATH [-device MODEL]
        fwprep ls IMAGE [PATH]
        fwprep extract IMAGE DEST [PATH]
        fwprep decrypt IMAGE.aea OUT
@@ -68,7 +69,7 @@ func usage() {
        fwprep camera ROOT PROVIDER CAPABILITIES.json
        fwprep registry DEVICETREE OUT.bin
        fwprep registry -root DIR [DEVICETREE]
-       fwprep data -root DIR -irun-kernel PATH [-lockscreen]
+       fwprep data -root DIR -ikernel PATH [-lockscreen]
        fwprep job -root DIR`)
 	os.Exit(2)
 }

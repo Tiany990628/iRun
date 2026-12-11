@@ -2,12 +2,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Compares two builds of ikernel by the guest's timings of its basic operations
-(tests/guest/bench.c), on this machine (arm64 Linux, as IRUN_TARGET=local).
+(tests/guest/bench.c), on this machine (arm64 Linux, as IDROID_TARGET=local).
 
   scripts/bench-compare.py [--rounds N] [--limit PERCENT] [--summary FILE] ROOT BASE HEAD
 
 ROOT is a root with /usr/local/bin/bench in it (scripts/run.sh puts it there), BASE and HEAD
-the two irun-kernels. The two are run in turn, N times each (BASE HEAD HEAD BASE ..., so neither
+the two ikernels. The two are run in turn, N times each (BASE HEAD HEAD BASE ..., so neither
 always follows the other), since a machine shared with others is not as fast one minute as
 the next: a stored number from another day says little, the other build a second later a
 lot. An operation counts as slower when HEAD's median and HEAD's fastest run are both more
@@ -69,7 +69,7 @@ def main():
         ap.error("--limit: not negative")
     root = os.path.realpath(a.root)
     builds = {"base": os.path.realpath(a.base), "head": os.path.realpath(a.head)}
-    with tempfile.TemporaryDirectory(prefix="irun-bench-") as scratch:
+    with tempfile.TemporaryDirectory(prefix="idroid-bench-") as scratch:
         # The first run is not counted: the files are read once, for both, and it says which
         # operations every run has to time.
         names = list(run(builds["base"], root, scratch))

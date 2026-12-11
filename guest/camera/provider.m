@@ -359,7 +359,7 @@ static int start_stream(CFTypeRef stream) {
   uint64_t expectedSession = state->session;
   pthread_mutex_unlock(&state->lock);
 
-  int fd = open(front ? "/dev/irun-camera-front-stream" : "/dev/irun-camera-stream",
+  int fd = open(front ? "/dev/idroid-camera-front-stream" : "/dev/idroid-camera-stream",
                 O_RDWR | O_CLOEXEC);
   if (fd < 0) {
     perror("camera-provider open");
@@ -484,7 +484,7 @@ int ISPCaptureDeviceCreate(CFAllocatorRef alloc, CFTypeRef deviceID,
     state->width = [format[@"SensorWidth"] intValue];
     state->height = [format[@"SensorHeight"] intValue];
     state->front = front;
-    state->properties = [device[@"iRunLensProperties"] mutableCopy];
+    state->properties = [device[@"iDroidLensProperties"] mutableCopy];
     [streams addObject:(id)stream];
     CFRelease(stream);
   }

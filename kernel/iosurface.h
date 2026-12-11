@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-namespace irun::iosurface {
+namespace idroid::iosurface {
 
 struct Plane {
   uint64_t width, height, offset, bytes_per_row, size;
@@ -62,4 +62,4 @@ bool pages_for_gpu(uint32_t id, uint64_t base, uint64_t length, uint64_t* at, ui
 // panel link's scan of the front buffer): they hold what the GPU drew.
 void cpu_reads(uint32_t id);
 
-}  // namespace irun::iosurface
+}  // namespace idroid::iosurface

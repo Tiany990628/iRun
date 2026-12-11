@@ -16,7 +16,7 @@ import (
 	apfs "github.com/blacktop/go-apfs"
 	"github.com/blacktop/go-apfs/types"
 
-	"irun/tools/fwprep/aea"
+	"idroid/tools/fwprep/aea"
 )
 
 // image is an APFS image open for reading: a plain one, or an AEA archive of one,

@@ -3,9 +3,9 @@
 
 # Pushes ikernel and the guest test programs to the device and runs one:
 #   scripts/run.sh [--log trap,missing] /usr/local/bin/hello [args...]
-# ANDROID_SERIAL selects the device (default: the emulator), IRUN_TARGET whose firmware
+# ANDROID_SERIAL selects the device (default: the emulator), IDROID_TARGET whose firmware
 # (scripts/device.sh):
-#   shell (default)  the root in /data/local/tmp/irun. Ends the system booted there first:
+#   shell (default)  the root in /data/local/tmp/idroid. Ends the system booted there first:
 #                    the two would share their kernel memory's files.
 #   app              the app's, as the app's user. This build's ikernel runs from the app's
 #                    files/dev with a scratch directory of its own there, beside the app's
@@ -13,25 +13,25 @@
 #                    no new package to be tried). The app has to have its firmware
 #                    (scripts/demo.sh).
 #   local            no device: this machine (arm64 Linux), the root in work/local/root (or
-#                    IRUN_LOCAL_DIR's). build/android/irun-kernel and build/guest are run as
+#                    IDROID_LOCAL_DIR's). build/android/ikernel and build/guest are run as
 #                    they are, so they may come from another machine's build. Ends what an
 #                    earlier run left there first. No panel is listened for.
 set -e
 cd "$(dirname "$0")/.."
 . scripts/device.sh
-if [ "${IRUN_TARGET:-shell}" = app ]; then
+if [ "${IDROID_TARGET:-shell}" = app ]; then
   dsh "[ -e $D/root/sbin/launchd ]" || { echo "the app has no firmware on $ANDROID_SERIAL (scripts/demo.sh)" >&2; exit 1; }
-  dstop $DEV/irun-kernel  # what an earlier run left running
+  dstop $DEV/ikernel  # what an earlier run left running
   dsh "mkdir -p $DEV/run $D/root/usr/local/bin"
-  dput build/android/irun-kernel $DEV/irun-kernel
+  dput build/android/ikernel $DEV/ikernel
   (cd build/guest && COPYFILE_DISABLE=1 tar cf - --exclude '*.dSYM' .) | adb exec-in $AS tar xf - -C $D/root/usr/local/bin
-  adb shell "$AS $DEV/irun-kernel --root $D/root --scratch $DEV/run --panel-port 0 $*"
+  adb shell "$AS $DEV/ikernel --root $D/root --scratch $DEV/run --panel-port 0 $*"
   exit
 fi
-if [ "${IRUN_TARGET:-shell}" = local ]; then
+if [ "${IDROID_TARGET:-shell}" = local ]; then
   [ -e "$D/root/sbin/launchd" ] || { echo "no firmware in $D/root (fwprep install -root $D/root)" >&2; exit 1; }
   dkill
-  dput build/android/irun-kernel "$IK"
+  dput build/android/ikernel "$IK"
   mkdir -p "$D/root/usr/local/bin"
   for f in build/guest/*; do
     case "$f" in *.dSYM) continue;; esac
@@ -42,10 +42,10 @@ if [ "${IRUN_TARGET:-shell}" = local ]; then
 fi
 adb push -q scripts/kill-guests.sh $D/kill-guests.sh >/dev/null
 adb shell "sh $D/kill-guests.sh" || true
-adb push -q build/android/irun-kernel $D/irun-kernel >/dev/null
+adb push -q build/android/ikernel $D/ikernel >/dev/null
 for f in build/guest/*; do
   case "$f" in *.dSYM) continue;; esac
   adb push -q "$f" $D/root/usr/local/bin/ >/dev/null
 done
 scripts/prepare-data.sh >/dev/null
-adb shell "$D/irun-kernel --root $D/root $*"
+adb shell "$D/ikernel --root $D/root $*"

@@ -10,7 +10,7 @@
 
 #include <atomic>
 
-namespace irun::shm {
+namespace idroid::shm {
 
 // Maps the arena (call once, in the first process).
 void init();
@@ -52,4 +52,4 @@ void futex_wake_all(std::atomic<uint32_t>* word);
 // Waits while *word == expect; timeout_ns < 0: forever. Returns false on timeout.
 bool wait(std::atomic<uint32_t>* word, uint32_t expect, int64_t timeout_ns);
 
-}  // namespace irun::shm
+}  // namespace idroid::shm

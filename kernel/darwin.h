@@ -5,7 +5,7 @@
 #include <cerrno>
 #include <cstdint>
 
-namespace irun::darwin {
+namespace idroid::darwin {
 
 // errno (Darwin values; suffixed to avoid the host's macros).
 enum : int {
@@ -14,7 +14,7 @@ enum : int {
   ENXIO_ = 6, ENOTDIR_ = 20, EISDIR_ = 21, EINVAL_ = 22, EMFILE_ = 24, ENOTTY_ = 25, ENOSPC_ = 28,
   ESPIPE_ = 29, EROFS_ = 30, EPIPE_ = 32, ERANGE_ = 34, EAGAIN_ = 35, EINPROGRESS_ = 36,
   EALREADY_ = 37, ENOTSOCK_ = 38, ENOPROTOOPT_ = 42, EPROTONOSUPPORT_ = 43,
-  ENOTSUP_ = 45, EAFNOSUPPORT_ = 47, EADDRNOTAVAIL_ = 49, ETIMEDOUT_ = 60,
+  ENOTSUP_ = 45, EAFNOSUPPORT_ = 47, ETIMEDOUT_ = 60,
   ECONNREFUSED_ = 61, ELOOP_ = 62, ENAMETOOLONG_ = 63, ENOTEMPTY_ = 66, ENOLCK_ = 77,
   ENOSYS_ = 78, EOVERFLOW_ = 84, ECANCELED_ = 89, ENOATTR_ = 93, EOPNOTSUPP_ = 102,
   EOWNERDEAD_ = 105,
@@ -65,15 +65,15 @@ struct stat64_ {
 };
 static_assert(sizeof(stat64_) == 144);
 
-}  // namespace irun::darwin
+}  // namespace idroid::darwin
 
 struct stat;
-namespace irun::darwin {
+namespace idroid::darwin {
 void stat_from_linux(const struct ::stat& in, stat64_* out);
 
 // The guest runs as root, the host process as an ordinary user: permission bits that
 // would lock the owner out (a 0555 directory, a 0444 file) are kept on the host with
-// owner access added, and the guest's own mode lives in the xattr user.irun.mode.
+// owner access added, and the guest's own mode lives in the xattr user.idroid.mode.
 // Either a host path (lchmod semantics when !follow) or an fd.
 int set_guest_mode(const char* host_path, int fd, uint32_t mode, bool follow = true);
 // Puts the guest's mode into a host stat result (owner/mode lookups can be skipped when unneeded).
@@ -83,7 +83,7 @@ void apply_guest_mode(struct ::stat& st, const char* host_path, int fd, bool fol
 // Returns 0 or a Darwin errno when the owner could not be recorded (a symbolic link's
 // cannot: Linux gives a link no user xattrs, and answers EPERM).
 int set_owner(const char* host_path, int fd, uint32_t uid, uint32_t gid, bool follow = true, bool is_new = false);
-// BSD file flags (chflags/fchflags, e.g. UF_DATAVAULT), persisted in user.irun.flags.
+// BSD file flags (chflags/fchflags, e.g. UF_DATAVAULT), persisted in user.idroid.flags.
 int set_guest_flags(const char* host_path, int fd, uint32_t flags, bool follow = true);
 uint32_t get_guest_flags(const char* host_path, int fd, bool follow = true);
 

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # Builds and runs the host-side tests (tests/host) on the device, or on this machine with
-# IRUN_TARGET=local (scripts/device.sh). Only there may a build/host/locktest brought from
+# IDROID_TARGET=local (scripts/device.sh). Only there may a build/host/locktest brought from
 # another machine's build be run, where there is no NDK (it has none for arm64 Linux).
 #   scripts/test-host.sh [build]    build: only builds (for another machine to run)
 set -e
@@ -10,10 +10,10 @@ cd "$(dirname "$0")/.."
 export ANDROID_SERIAL="${ANDROID_SERIAL:-emulator-5554}"
 NDK="${ANDROID_NDK:-$HOME/dev/env/android-sdk/ndk/29.0.14206865}"
 CXX="$(ls -d "$NDK"/toolchains/llvm/prebuilt/*/bin 2>/dev/null | head -1)/clang++"
-TARGET="${IRUN_TARGET:-shell}"
+TARGET="${IDROID_TARGET:-shell}"
 case "$TARGET" in
   shell|app|local) ;;
-  *) echo "IRUN_TARGET=$TARGET: shell, app or local" >&2; exit 1 ;;
+  *) echo "IDROID_TARGET=$TARGET: shell, app or local" >&2; exit 1 ;;
 esac
 mkdir -p build/host
 if [ -x "$CXX" ]; then
@@ -30,5 +30,5 @@ if [ "$TARGET" = local ]; then
   chmod 755 build/host/locktest
   exec build/host/locktest
 fi
-adb push -q build/host/locktest /data/local/tmp/irun/locktest >/dev/null
-adb shell /data/local/tmp/irun/locktest
+adb push -q build/host/locktest /data/local/tmp/idroid/locktest >/dev/null
+adb shell /data/local/tmp/idroid/locktest

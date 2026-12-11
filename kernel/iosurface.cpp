@@ -25,9 +25,9 @@
 #include "shm.h"
 #include "vm.h"
 
-namespace irun { extern char g_exe_path[1024]; }
+namespace idroid { extern char g_exe_path[1024]; }
 
-namespace irun::iosurface {
+namespace idroid::iosurface {
 namespace {
 
 constexpr int32_t kIOReturnBadArgument = static_cast<int32_t>(0xe00002c2);
@@ -569,4 +569,4 @@ void cpu_reads(uint32_t id) {
   if (local(id, &l) && word(l, kStOnGpu)->load(std::memory_order_relaxed)) gpu::surface_lock(id, true);
 }
 
-}  // namespace irun::iosurface
+}  // namespace idroid::iosurface

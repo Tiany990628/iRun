@@ -3,19 +3,14 @@
 package dev.irun.panel;
 
 import android.app.Activity;
-import android.content.ClipData;
-import android.content.Context;
-import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
-import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -23,7 +18,6 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 
 import java.io.ByteArrayOutputStream;
@@ -37,14 +31,11 @@ import java.io.InputStream;
  * own (AndroidManifest.xml), so that opening it leaves iOS's where it is.
  */
 public final class SettingsActivity extends Activity {
-    private enum Page { MAIN, ABOUT, LICENSES, TEXT, LANGUAGE }
-
-    private static final String TAG = "iRun";
-    private static final int PICK_FILE = 1;
+    private enum Page { MAIN, ABOUT, LICENSES, TEXT }
 
     private static final int WHITE = 0xFFF5F5F7, GREY = 0xFF8E8E93, GREEN = 0xFF3DDC84, RED = 0xFFFF453A,
             CARD = 0xFF1C1C1E, LINE = 0xFF38383A;
-    static final String SITE = "https://iosr.pages.dev";
+    static final String SITE = "https://idroid.run";
     static final String SOURCE = "https://github.com/" + UpdateCheck.REPO;
 
     private Page page = Page.MAIN;
@@ -54,11 +45,6 @@ public final class SettingsActivity extends Activity {
     private ScrollView scroll;
     private TextView updateDetail, logsDetail;
     private boolean checking, collecting;
-
-    @Override
-    protected void attachBaseContext(Context base) {
-        super.attachBaseContext(LocaleHelper.wrap(base));
-    }
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -143,7 +129,6 @@ public final class SettingsActivity extends Activity {
             case ABOUT: about(); break;
             case LICENSES: licenses(); break;
             case TEXT: text(); break;
-            case LANGUAGE: language(); break;
         }
     }
 
@@ -172,39 +157,8 @@ public final class SettingsActivity extends Activity {
         logsDetail = row(g, getString(R.string.settings_logs), getString(R.string.settings_logs_detail), v -> shareLogs());
         if (collecting) logsDetail.setText(R.string.logs_collecting);
         g = group(null);
-        row(g, getString(R.string.settings_send_file), getString(R.string.settings_send_file_detail), v -> sendFile());
-        g = group(null);
-        row(g, getString(R.string.settings_language), languageName(), v -> go(Page.LANGUAGE));
-        g = group(null);
         row(g, getString(R.string.settings_about), null, v -> go(Page.ABOUT));
         row(g, getString(R.string.settings_licenses), null, v -> go(Page.LICENSES));
-    }
-
-    /** The language: what the app speaks; picking one applies it at once. */
-    private void language() {
-        title.setText(R.string.settings_language);
-        LinearLayout g = group(null);
-        String choice = LocaleHelper.choice(this);
-        languageRow(g, LocaleHelper.ENGLISH, getString(R.string.language_english), choice);
-        languageRow(g, LocaleHelper.TRADITIONAL, getString(R.string.language_chinese), choice);
-        languageRow(g, LocaleHelper.SYSTEM, getString(R.string.language_system), choice);
-    }
-
-    /** One language to pick: the current one marked. */
-    private void languageRow(LinearLayout g, String tag, String name, String choice) {
-        row(g, (tag.equals(choice) ? "✓ " : "") + name, null, v -> {
-            LocaleHelper.setChoice(this, tag);
-            recreate();
-        });
-    }
-
-    /** The language in words, for the settings' row. */
-    private String languageName() {
-        switch (LocaleHelper.choice(this)) {
-            case LocaleHelper.ENGLISH: return getString(R.string.language_english);
-            case LocaleHelper.TRADITIONAL: return getString(R.string.language_chinese);
-            default: return getString(R.string.language_system);
-        }
     }
 
     /**
@@ -254,7 +208,7 @@ public final class SettingsActivity extends Activity {
 
         paragraph(getString(R.string.about_body));
         LinearLayout g = group(null);
-        row(g, getString(R.string.about_site), "iosr.pages.dev", v -> UpdateCheck.open(this, SITE));
+        row(g, getString(R.string.about_site), "idroid.run", v -> UpdateCheck.open(this, SITE));
         row(g, getString(R.string.about_source), "github.com/" + UpdateCheck.REPO, v -> UpdateCheck.open(this, SOURCE));
         row(g, getString(R.string.about_releases), null, v -> UpdateCheck.open(this, SOURCE + "/releases"));
         paragraph(getString(R.string.about_firmware));
@@ -279,6 +233,8 @@ public final class SettingsActivity extends Activity {
         row(g, "go-plist", "BSD", v -> UpdateCheck.open(this, "https://github.com/blacktop/go-plist"));
         row(g, "golang-lru", "MPL-2.0", v -> UpdateCheck.open(this, "https://github.com/hashicorp/golang-lru"));
         row(g, "Go", "BSD-3-Clause", v -> UpdateCheck.open(this, "https://go.dev/LICENSE"));
+        row(g, getString(R.string.licenses_robot), "CC BY 3.0",
+                v -> UpdateCheck.open(this, "https://developer.android.com/distribute/marketing-tools/brand-guidelines"));
     }
 
     private void showText(String asset) {
@@ -339,7 +295,6 @@ public final class SettingsActivity extends Activity {
         });
     }
 
-    /** A new issue on GitHub, its text started with this device's facts. */
     /** The logs in an archive (LogShare), made on a thread of its own, then the share sheet. */
     private void shareLogs() {
         if (collecting) return;
@@ -369,41 +324,6 @@ public final class SettingsActivity extends Activity {
                 if (z != null) LogShare.share(this, z);
             });
         }, "logs").start();
-    }
-
-    /** Pick files (the Storage Access Framework) to send to iOS's Files. */
-    private void sendFile() {
-        if (Setup.needed(this)) {
-            Toast.makeText(this, R.string.ipa_no_ios, Toast.LENGTH_LONG).show();
-            return;
-        }
-        Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        pick.addCategory(Intent.CATEGORY_OPENABLE);
-        pick.setType("*/*");
-        pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-        startActivityForResult(pick, PICK_FILE);
-    }
-
-    @Override
-    @SuppressWarnings("deprecation")
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != PICK_FILE || resultCode != RESULT_OK || data == null) return;
-        ClipData clip = data.getClipData();
-        if (clip == null && data.getData() != null) clip = ClipData.newRawUri(null, data.getData());
-        if (clip == null) return;
-        for (int i = 0; i < clip.getItemCount(); i++) {
-            Uri u = clip.getItemAt(i).getUri();
-            if (u == null) continue;
-            try {  // a lasting read permission, so the copy on its own thread still reads
-                getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            } catch (RuntimeException e) {  // a provider that does not grant it: the one-off grant reads
-                Log.w(TAG, "no lasting permission for " + u, e);
-            }
-        }
-        Intent intent = new Intent(FileTransfer.ACTION);
-        intent.setClipData(clip);
-        FileTransfer.handle(this, intent);
     }
 
     /**
@@ -464,7 +384,7 @@ public final class SettingsActivity extends Activity {
     /** A card of rows, with a heading above it if one is given. */
     private LinearLayout group(String heading) {
         if (heading != null) {
-            TextView h = label(body, heading.toUpperCase(LocaleHelper.locale(this)), 13, GREY);
+            TextView h = label(body, heading.toUpperCase(java.util.Locale.getDefault()), 13, GREY);
             h.setPadding(dp(16), dp(24), dp(16), 0);
         }
         LinearLayout g = new LinearLayout(this);

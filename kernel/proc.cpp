@@ -33,17 +33,17 @@
 #include "threads.h"
 #include "vm.h"
 
-namespace irun {
+namespace idroid {
 extern char g_exe_path[1024];
 }
 
-namespace irun::proc {
+namespace idroid::proc {
 const char* g_guest_env[16];
 int g_nguest_env = 0;
 const char* g_panel_env = nullptr;
 namespace {
 
-namespace d = irun::darwin;
+namespace d = idroid::darwin;
 constexpr int kMaxProcs = 512;
 
 pid_t fork_guest() {
@@ -152,7 +152,7 @@ int guest_env(const char* gpath, const char** out) {
   int n = 0;
   if (only_matches(gpath))
     for (int i = 0; i < g_nguest_env; ++i) {
-      // A later --guest-env of the same name replaces this one (irun-kernel.args, which follows
+      // A later --guest-env of the same name replaces this one (ikernel.args, which follows
       // the app's options, overrides them): a guest's getenv finds the first of a name.
       const char* eq = strchr(g_guest_env[i], '=');
       size_t len = eq ? static_cast<size_t>(eq - g_guest_env[i]) + 1 : strlen(g_guest_env[i]) + 1;
@@ -325,7 +325,7 @@ void exec_image(const char* path_in, const char* const* argv_in, const char* con
   threads::GuestRegs r{};
   r.pc = dyld.entry;
   r.sp = sp;
-  irun_enter_guest_regs(&r.x[0]);
+  idroid_enter_guest_regs(&r.x[0]);
 }
 
 void on_exit(int status) {
@@ -928,4 +928,4 @@ int task_suspend_resume(int task, bool suspend) {
   return r.err ? 4 : 0;
 }
 
-}  // namespace irun::proc
+}  // namespace idroid::proc

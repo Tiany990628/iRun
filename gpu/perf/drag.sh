@@ -10,8 +10,8 @@
 # SurfaceFlinger refresh above 60 Hz. That takes root (`su`; adb's shell may not inject
 # input on this phone). The swipes' coordinates are for a 1220 x 2656 screen, the Settings
 # icon's place for the Home Screen as a new Data volume lays it out.
-# IRUN_TARGET (scripts/device.sh) says whose system: the log read is that one's (app: the
-# app's files/irun-kernel.log, which has the swaps when files/irun-kernel.args says `--log` and
+# IDROID_TARGET (scripts/device.sh) says whose system: the log read is that one's (app: the
+# app's files/ikernel.log, which has the swaps when files/ikernel.args says `--log` and
 # `frames`, as after boot-wait.sh).
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/../env.sh"
@@ -36,7 +36,7 @@ elif [ "${1:-home}" = ends ]; then
 else
   SW='for i in 1 2 3 4; do input swipe 1037 1328 183 1328 500; input swipe 183 1328 1037 1328 500; done'
 fi
-L=$(adb shell "dumpsys SurfaceFlinger --list | grep -a -o 'iRun panel#[0-9]*' | head -1")
+L=$(adb shell "dumpsys SurfaceFlinger --list | grep -a -o 'iDroid panel#[0-9]*' | head -1")
 n0=$(dsh "grep -a -c 'frames:' $IOS_LOG")
 adb shell "dumpsys SurfaceFlinger --latency-clear '$L'" > /dev/null
 (adb shell "su -c '$SW'" > /dev/null 2>&1 &)

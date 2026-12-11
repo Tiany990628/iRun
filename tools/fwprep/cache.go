@@ -338,6 +338,7 @@ func installName(b []byte, cmds [][3]uint64) string {
 // list replaces are kept beside the cache (restoreFile), and ikernel puts them back at load
 // where the GPU's host runs (kernel/loader.cpp).
 var watchCodePatches = []codePatch{
+	// The window server's two (windowServerPatches below counts them).
 	{0x183ACA964, []uint32{0xD503237F}, []uint32{branch(0x183ACA964, 0x183DB7730)}},
 	{0x183E08B14, nil, []uint32{0xD2800000, 0xD65F03C0}},
 	// NanoTimeKit: without a Metal device every face is unavailable (NTKFaceStyleIsAvailable
@@ -389,7 +390,7 @@ func selectCodePatches(dir string) {
 //
 //	uuid 5d2c3c24243038ad87c8de1e45cab89c     the cache's, from its header
 //	183aca964 xxxxxxxx                        address and word, hexadecimal, one a line
-const restoreFile = "irun-restore"
+const restoreFile = "idroid-restore"
 
 var replaced struct {
 	sync.Mutex
@@ -433,6 +434,57 @@ func saveReplaced(dir string) error {
 		fmt.Fprintf(&out, "%x %08x\n", a, words[a])
 	}
 	return writeFileAtomic(path, []byte(out.String()))
+}
+
+// A GPU that draws for the apps but not for the window server (ikernel's `--gpu-not
+// backboardd`: a host that took the device under metal2vulkan's small floor, whose
+// translator refuses the two-plane blends the watch's window server composites with) gets
+// back only the words that are not the window server's: those of restoreFile but the first
+// windowServerPatches patches' of the cache's list, in a file of the same form beside it.
+const appsRestoreFile = "idroid-restore-apps"
+
+const windowServerPatches = 2
+
+// saveAppsRestore writes dir's appsRestoreFile from its restoreFile, where there is one for
+// a cache with a list of its own.
+func saveAppsRestore(dir string) error {
+	b, err := os.ReadFile(filepath.Join(dir, restoreFile))
+	if err != nil {
+		return nil
+	}
+	lines := strings.Split(strings.TrimRight(string(b), "\n"), "\n")
+	patches, ok := patchesByCache[strings.TrimPrefix(lines[0], "uuid ")]
+	if !ok || !strings.HasPrefix(lines[0], "uuid ") {
+		return nil
+	}
+	server := map[uint64]bool{}
+	for _, p := range patches[:windowServerPatches] {
+		for i := range p.words {
+			server[p.addr+uint64(i)*4] = true
+		}
+	}
+	out := lines[0] + "\n"
+	for _, l := range lines[1:] {
+		var a uint64
+		var w uint32
+		if n, _ := fmt.Sscanf(l, "%x %x", &a, &w); n == 2 && !server[a] {
+			out += l + "\n"
+		}
+	}
+	path := filepath.Join(dir, appsRestoreFile)
+	if old, err := os.ReadFile(path); err == nil && string(old) == out {
+		return nil
+	}
+	return writeFileAtomic(path, []byte(out))
+}
+
+// saveRestoreFiles writes both files for the cache in dir, after its patches were made: a
+// fresh preparation and a later run of the patches alone leave the same two.
+func saveRestoreFiles(dir string) error {
+	if err := saveReplaced(dir); err != nil {
+		return err
+	}
+	return saveAppsRestore(dir)
 }
 
 var activePatches = codePatches
@@ -562,7 +614,7 @@ func prepareCache(dir string, o Options, progress func(done, total int)) error {
 	if failure != nil {
 		return failure
 	}
-	return saveReplaced(dir)
+	return saveRestoreFiles(dir)
 }
 
 func prepareCacheFile(path string, o Options) error {
@@ -629,7 +681,7 @@ func patchCache(dir string) error {
 			return fmt.Errorf("%s: %w", filepath.Base(p), err)
 		}
 	}
-	return saveReplaced(dir)
+	return saveRestoreFiles(dir)
 }
 
 // A watch's root prepared by an older fwprep gets the code patches added since, before a
@@ -637,7 +689,7 @@ func patchCache(dir string) error {
 // once for each version of the list (a patch already made is left). The Data volume is not
 // touched. The phone's roots are left as they are: their list has no patch that a root made
 // by an older fwprep lacks and needs.
-const watchCachePatchVersion = "1\n" // 1: the empty face gallery
+const watchCachePatchVersion = "2\n" // 1: the empty face gallery; 2: appsRestoreFile
 
 func refreshWatchCachePatches(root string) error {
 	if !isWatch(root) {
@@ -647,7 +699,7 @@ func refreshWatchCachePatches(root string) error {
 	if _, err := os.Stat(filepath.Join(dir, "dyld_shared_cache_arm64e")); err != nil {
 		return nil // no cache yet: an install prepares it with this list
 	}
-	stamp := filepath.Join(root, "System/Library/Caches/irun/cache-patches.version")
+	stamp := filepath.Join(root, "System/Library/Caches/idroid/cache-patches.version")
 	if b, err := os.ReadFile(stamp); err == nil && string(b) == watchCachePatchVersion {
 		return nil
 	}

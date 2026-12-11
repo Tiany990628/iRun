@@ -240,7 +240,7 @@ static int check_small(void) {
 // buffer held, and only for the pages that are past the end.
 static int check_small_eof(void) {
   const size_t page = getpagesize();
-  char file[] = "/tmp/irun-vmcopy-eof.XXXXXX";
+  char file[] = "/tmp/idroid-vmcopy-eof.XXXXXX";
   int fd = mkstemp(file);
   if (fd < 0) return 1;
   unlink(file);
@@ -318,7 +318,7 @@ int main(void) {
   const int private_flags = MAP_PRIVATE | MAP_ANON;
   void* src = mmap(NULL, size, PROT_READ | PROT_WRITE, private_flags, -1, 0);
   if (src == MAP_FAILED) return 1;
-  char file[] = "/tmp/irun-vmcopy.XXXXXX";
+  char file[] = "/tmp/idroid-vmcopy.XXXXXX";
   int fd = mkstemp(file);
   if (fd < 0) return 1;
   unlink(file);

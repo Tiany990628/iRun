@@ -9,7 +9,7 @@ import java.io.File;
 
 /**
  * When iOS's Home Screen is up: the app installer's daemon in iOS (guest/installer) writes
- * /private/var/irun/home-ready once SpringBoard has finished starting, and its Apple
+ * /private/var/idroid/home-ready once SpringBoard has finished starting, and its Apple
  * logo boot screen is gone. A file, not a message: it says so as well to an app process that
  * comes later, or was not looking then. Kernel.boot removes it before it boots iOS.
  */
@@ -18,7 +18,7 @@ final class HomeReady {
 
     private static File dir(Context c) {
         // Not /var/run: the boot makes that anew, and a watch on the one before sees nothing.
-        return new File(Kernel.home(c), "root/private/var/irun");
+        return new File(Kernel.home(c), "root/private/var/idroid");
     }
 
     /** A new system is about to boot: what the last one said goes. */
