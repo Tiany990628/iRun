@@ -195,7 +195,13 @@ Sys do_open(int64_t dirfd, uint64_t p, int dflags, int mode) {
   }
   if (!strcmp(host_path, "/dev/irun-camera-stream")) return open_camera(lflags, 5);
   if (!strcmp(host_path, "/dev/irun-camera-front-stream")) return open_camera(lflags, 7);
-  if (!strcmp(host_path, hostlink::kAudioDevice)) return host(hostlink::audio_open(lflags & O_CLOEXEC));
+  if (!strcmp(host_path, hostlink::kAudioDevice)) {
+    // The speaker is the audio server's alone: the volume link's owner is whoever holds it,
+    // so nothing else may hold it first.
+    if (strcmp(g_exe_path, "/usr/libexec/audiomxd")) return Sys::fail(d::EPERM_);
+    return host(hostlink::audio_open(lflags & O_CLOEXEC));
+  }
+  if (!strcmp(host_path, hostlink::kVolumeDevice)) return host(hostlink::volume_open(lflags & O_CLOEXEC));
   if (!strcmp(host_path, hostlink::kAudioInDevice)) {
     int fd = hostlink::audio_in_open(lflags & O_CLOEXEC);
     if (fd >= 0 && (lflags & O_NONBLOCK)) fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
