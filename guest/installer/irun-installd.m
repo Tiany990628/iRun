@@ -11,10 +11,11 @@
 // How an app is installed: iOS 27's LaunchServices registers apps only for installd, and
 // installd checks the signature an app came with (an IPA's own, or none, does not pass).
 // What does: the bundle goes into a bundle container of containermanagerd's, the app gets
-// its data container, and a rebuild of LaunchServices' database asks installd what is
-// installed: it reports the bundles of its containers, ours too, and they are registered
-// as user apps. Apps encrypted by the App Store (FairPlay) are refused: nothing here can
-// decrypt them.
+// its data container, and just this app is registered with LaunchServices
+// (registerApplicationDictionary:, as uicache does for a sideloaded app). A rebuild of
+// LaunchServices' database is the fallback: it asks installd what is installed, which
+// reports the bundles of its containers, ours too, and they are registered as user apps.
+// Apps encrypted by the App Store (FairPlay) are refused: nothing here can decrypt them.
 //
 // It also tells the app when the Home Screen is up (SpringBoard has finished starting, its
 // Apple logo boot screen gone): it writes kHomeReady, which the app watches (HomeReady.java)
@@ -32,6 +33,7 @@
 @interface LSApplicationWorkspace : NSObject
 + (instancetype)defaultWorkspace;
 - (BOOL)_LSPrivateRebuildApplicationDatabasesForSystemApps:(BOOL)system internal:(BOOL)internal user:(BOOL)user;
+- (BOOL)registerApplicationDictionary:(id)application;
 - (BOOL)applicationIsInstalled:(NSString*)bundleID;
 @end
 
@@ -118,6 +120,47 @@ static NSURL* container(NSString* cls, NSString* bundleID, NSError** err) {
   return [[NSClassFromString(cls) containerWithIdentifier:bundleID createIfNecessary:YES existed:&existed error:err] url];
 }
 
+// Registers just this app with LaunchServices, the way uicache registers a
+// sideloaded app (registerApplicationDictionary:), instead of rebuilding the
+// whole database. Returns NO when LS does not have the call, the dictionary
+// is not accepted, or a plug-in cannot be described: the caller then falls
+// back to the full rebuild.
+static BOOL registerApp(NSString* appPath, NSString* bundleID, NSURL* dataContainer) {
+  LSApplicationWorkspace* ws = [NSClassFromString(@"LSApplicationWorkspace") defaultWorkspace];
+  if (![ws respondsToSelector:@selector(registerApplicationDictionary:)]) return NO;
+  NSMutableDictionary* dict = [NSMutableDictionary dictionaryWithObjectsAndKeys:
+      @"User", @"ApplicationType",
+      @YES, @"BundleNameIsLocalized",
+      bundleID, @"CFBundleIdentifier",
+      @NO, @"CompatibilityState",
+      @YES, @"IsDeletable",
+      appPath, @"Path",
+      dataContainer.path, @"Container",
+      [NSMutableDictionary dictionary], @"_LSBundlePlugins",
+      nil];
+  // Plug-ins, if any, each get their plug-in data container (uicache does
+  // the same); a plug-in that cannot be described abandons the fast path.
+  NSFileManager* fm = NSFileManager.defaultManager;
+  NSString* pluginsPath = [appPath stringByAppendingPathComponent:@"PlugIns"];
+  for (NSString* plugin in [fm contentsOfDirectoryAtPath:pluginsPath error:nil]) {
+    NSString* pluginPath = [pluginsPath stringByAppendingPathComponent:plugin];
+    NSString* pluginID = [[NSDictionary dictionaryWithContentsOfFile:[pluginPath stringByAppendingPathComponent:@"Info.plist"]] objectForKey:@"CFBundleIdentifier"];
+    if (!pluginID) return NO;
+    NSURL* pluginContainer = container(@"MCMPluginKitPluginDataContainer", pluginID, NULL);
+    if (!pluginContainer) return NO;
+    dict[@"_LSBundlePlugins"][pluginID] = [NSDictionary dictionaryWithObjectsAndKeys:
+        @"PluginKitPlugin", @"ApplicationType",
+        @YES, @"BundleNameIsLocalized",
+        pluginID, @"CFBundleIdentifier",
+        @NO, @"CompatibilityState",
+        pluginContainer.path, @"Container",
+        pluginPath, @"Path",
+        bundleID, @"PluginOwnerBundleID",
+        nil];
+  }
+  return [ws registerApplicationDictionary:dict];
+}
+
 // Installs the entry (a directory with Payload/X.app). Returns why not, or nil when it did.
 static NSString* installEntry(NSString* entry, NSString** name) {
   NSFileManager* fm = NSFileManager.defaultManager;
@@ -136,22 +179,38 @@ static NSString* installEntry(NSString* entry, NSString** name) {
   NSString* problem = executableProblem([app stringByAppendingPathComponent:exe]);
   if (problem) return problem;
   // What the Android side wrote is rw for its owner only: as an install leaves it.
+  // The walk is parallel: each chmod is its own syscall and they are independent.
   chmod(app.fileSystemRepresentation, 0755);
-  for (NSString* rel in [fm enumeratorAtPath:app]) chmod([app stringByAppendingPathComponent:rel].fileSystemRepresentation, 0755);
+  NSArray<NSString*>* rels = [[fm enumeratorAtPath:app] allObjects];
+  dispatch_apply(rels.count, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^(size_t i) {
+    chmod([[app stringByAppendingPathComponent:rels[i]] fileSystemRepresentation, 0755);
+  });
 
   NSError* err = nil;
   NSURL* bundle = container(@"MCMAppContainer", bundleID, &err);
-  if (!bundle || !container(@"MCMAppDataContainer", bundleID, &err))
+  NSURL* data = container(@"MCMAppDataContainer", bundleID, &err);
+  if (!bundle || !data)
     return [NSString stringWithFormat:@"No container for it: %@", err.localizedDescription];
   for (NSString* old in [fm contentsOfDirectoryAtPath:bundle.path error:nil])  // an update: its data stays
     if ([old.pathExtension isEqualToString:@"app"]) [fm removeItemAtPath:[bundle.path stringByAppendingPathComponent:old] error:nil];
-  if (![fm moveItemAtPath:app toPath:[bundle.path stringByAppendingPathComponent:apps[0]] error:&err])
+  NSString* installed = [bundle.path stringByAppendingPathComponent:apps[0]];
+  if (![fm moveItemAtPath:app toPath:installed error:&err])
     return err.localizedDescription;
 
   LSApplicationWorkspace* ws = [NSClassFromString(@"LSApplicationWorkspace") defaultWorkspace];
   NSDate* t0 = [NSDate date];
-  [ws _LSPrivateRebuildApplicationDatabasesForSystemApps:YES internal:NO user:NO];
-  NSLog(@"%@ installed, LaunchServices rebuilt in %.1f s", bundleID, -t0.timeIntervalSinceNow);
+  // Registering just this app is the fast path (uicache does the same with
+  // registerApplicationDictionary:); the full rebuild is the fallback when LS
+  // does not have the call, refuses the dictionary, or does not show it
+  // installed afterwards.
+  if ([ws respondsToSelector:@selector(registerApplicationDictionary:)]
+      && registerApp(installed, bundleID, data)
+      && [ws applicationIsInstalled:bundleID]) {
+    NSLog(@"%@ installed, registered in %.1f s (no LaunchServices rebuild)", bundleID, -t0.timeIntervalSinceNow);
+  } else {
+    [ws _LSPrivateRebuildApplicationDatabasesForSystemApps:YES internal:NO user:NO];
+    NSLog(@"%@ installed, LaunchServices rebuilt in %.1f s", bundleID, -t0.timeIntervalSinceNow);
+  }
   return [ws applicationIsInstalled:bundleID] ? nil : @"LaunchServices did not register it.";
 }
 

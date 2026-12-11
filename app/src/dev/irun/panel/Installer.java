@@ -9,6 +9,7 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.ParcelFileDescriptor;
 import android.os.StatFs;
 import android.provider.OpenableColumns;
 import android.system.ErrnoException;
@@ -26,11 +27,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.Enumeration;
 import java.util.Locale;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -107,41 +111,172 @@ final class Installer {
         // headers and threw "invalid entry size" at entry end when a header
         // declared a bogus uncompressed size, even though the data was intact
         // (seen in the wild: expected 3012524317 but got 22873109 bytes).
-        // ZipFile needs a seekable file, so stage the stream in the cache dir.
-        File tmp = File.createTempFile("ipa_", ".zip", c.getCacheDir());
-        try {
-            try (InputStream raw = c.getContentResolver().openInputStream(uri)) {
-                if (raw == null) throw new IOException("no stream");
-                try (OutputStream out = new FileOutputStream(tmp)) {
-                    byte[] buf = new byte[1 << 16];
-                    for (int n; (n = raw.read(buf)) > 0; ) out.write(buf, 0, n);
+        // ZipFile needs a seekable file: when the provider's file is seekable
+        // it is read directly (no staging copy); otherwise the stream is
+        // staged in the cache dir first, as before.
+        File tmp = null;
+        try (DirectFile direct = directFile(c, uri)) {
+            File source;
+            if (direct != null && isZip(direct.file)) {
+                source = direct.file;
+            } else if (direct != null) {
+                return -1;  // a real file, but not a ZIP archive
+            } else {
+                tmp = File.createTempFile("ipa_", ".zip", c.getCacheDir());
+                try (InputStream raw = c.getContentResolver().openInputStream(uri)) {
+                    if (raw == null) throw new IOException("no stream");
+                    try (OutputStream out = new FileOutputStream(tmp)) {
+                        byte[] buf = new byte[1 << 16];
+                        for (int n; (n = raw.read(buf)) > 0; ) out.write(buf, 0, n);
+                    }
                 }
+                if (!isZip(tmp)) return -1;
+                source = tmp;
             }
-            if (!isZip(tmp)) return -1;
-            try (ZipFile zip = new ZipFile(tmp)) {
+            try (ZipFile zip = new ZipFile(source)) {
                 if (zip.size() == 0) return -1;
+                ArrayList<ZipEntry> entries = new ArrayList<>();
                 boolean payload = false;
-                byte[] buf = new byte[1 << 16];
                 for (Enumeration<? extends ZipEntry> it = zip.entries(); it.hasMoreElements(); ) {
                     ZipEntry e = it.nextElement();
                     if (!e.getName().startsWith("Payload/")) continue;  // iTunesMetadata, SwiftSupport, Symbols
                     payload = true;
-                    File f = new File(to, e.getName());
-                    if (!f.getCanonicalPath().startsWith(to.getCanonicalPath() + File.separator)) continue;
-                    if (e.isDirectory()) {
-                        f.mkdirs();
-                        continue;
-                    }
-                    f.getParentFile().mkdirs();
-                    try (InputStream in = new BufferedInputStream(zip.getInputStream(e), 1 << 16);
-                         OutputStream out = new FileOutputStream(f)) {
-                        for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
-                    }
+                    entries.add(e);
                 }
-                return payload ? 0 : 1;
+                if (!payload) return 1;
+                extractEntries(source, entries, to);
+                return 0;
             }
         } finally {
-            tmp.delete();
+            if (tmp != null) tmp.delete();
+        }
+    }
+
+    /** A seekable file ZipFile can read, with the descriptor that keeps a
+     *  /proc/self/fd path alive. The caller closes it (and with it the
+     *  descriptor) when every ZipFile on the file is closed. */
+    private static final class DirectFile implements AutoCloseable {
+        final File file;
+        private final ParcelFileDescriptor pfd;
+
+        DirectFile(File file, ParcelFileDescriptor pfd) {
+            this.file = file;
+            this.pfd = pfd;
+        }
+
+        @Override
+        public void close() {
+            if (pfd != null) {
+                try {
+                    pfd.close();
+                } catch (IOException ignored) {
+                    // Already closing.
+                }
+            }
+        }
+    }
+
+    /** The provider's file when it is seekable (a real file: a file manager,
+     *  the Downloads provider), or null when only a stream is available. A
+     *  /proc/self/fd path is returned for content URIs: opening it is a new
+     *  open of the same file, so no staging copy is needed. Pipes fail the
+     *  lseek (ESPIPE) and fall back to staging, as do providers that only
+     *  offer a stream. */
+    private static DirectFile directFile(Context c, Uri uri) {
+        if ("file".equals(uri.getScheme())) {
+            String path = uri.getPath();
+            if (path == null) return null;
+            File f = new File(path);
+            // A file the path cannot read still goes through the stream: the
+            // provider may grant read permission on the URI alone.
+            return f.isFile() && f.canRead() ? new DirectFile(f, null) : null;
+        }
+        ParcelFileDescriptor pfd;
+        try {
+            pfd = c.getContentResolver().openFileDescriptor(uri, "r");
+        } catch (IOException | RuntimeException e) {
+            Log.i(TAG, "no file descriptor for " + uri + " (" + e.getMessage() + "), staging");
+            return null;
+        }
+        if (pfd == null) return null;
+        try {
+            int fd = pfd.getFd();
+            if (Os.lseek(fd, 0, OsConstants.SEEK_END) < 0) {
+                pfd.close();
+                return null;
+            }
+            Os.lseek(fd, 0, OsConstants.SEEK_SET);
+            return new DirectFile(new File("/proc/self/fd/" + fd), pfd);
+        } catch (IOException | ErrnoException | RuntimeException e) {
+            Log.i(TAG, "no direct file for " + uri + " (" + e.getMessage() + "), staging");
+            try {
+                pfd.close();
+            } catch (IOException ignored) {
+                // Already closing.
+            }
+            return null;
+        }
+    }
+
+    /** Extracts the entries, in parallel when there is work to split: each
+     *  thread opens its own ZipFile on the same file (opened once per thread)
+     *  and extracts its share. Entries are independent files, so the order
+     *  does not matter; a failure in any thread fails the install, as before. */
+    private static void extractEntries(File source, ArrayList<ZipEntry> entries, File to) throws IOException {
+        String dest = to.getCanonicalPath() + File.separator;
+        int threads = Math.min(4, Runtime.getRuntime().availableProcessors());
+        if (threads <= 1 || entries.size() <= 1) {
+            try (ZipFile zip = new ZipFile(source)) {
+                for (ZipEntry e : entries) extractOne(zip, e, to, dest);
+            }
+            return;
+        }
+        ArrayList<ArrayList<ZipEntry>> groups = new ArrayList<>();
+        for (int i = 0; i < threads; i++) groups.add(new ArrayList<>());
+        for (int i = 0; i < entries.size(); i++) groups.get(i % threads).add(entries.get(i));
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        ArrayList<Future<?>> done = new ArrayList<>();
+        try {
+            for (ArrayList<ZipEntry> g : groups) {
+                if (g.isEmpty()) continue;
+                done.add(pool.submit(() -> {
+                    try (ZipFile zip = new ZipFile(source)) {
+                        for (ZipEntry e : g) extractOne(zip, e, to, dest);
+                    }
+                    return null;
+                }));
+            }
+            for (Future<?> f : done) {
+                try {
+                    f.get();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException("interrupted", e);
+                } catch (ExecutionException e) {
+                    Throwable cause = e.getCause();
+                    if (cause instanceof IOException) throw (IOException) cause;
+                    throw new IOException(cause);
+                }
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /** One entry into `to`, as unpack() did serially: the zip-slip guard and
+     *  the directory/file handling are unchanged. */
+    private static void extractOne(ZipFile zip, ZipEntry e, File to, String dest) throws IOException {
+        File f = new File(to, e.getName());
+        if (!f.getCanonicalPath().startsWith(dest)) return;
+        if (e.isDirectory()) {
+            f.mkdirs();
+            return;
+        }
+        f.getParentFile().mkdirs();
+        try (InputStream in = new BufferedInputStream(zip.getInputStream(e), 1 << 16);
+             OutputStream out = new FileOutputStream(f)) {
+            byte[] buf = new byte[1 << 16];
+            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
         }
     }
 
