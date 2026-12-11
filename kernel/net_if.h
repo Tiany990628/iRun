@@ -2,12 +2,14 @@
 
 // The guest's network interfaces, synthesised in ikernel: lo0 and en0.
 //
-// The names, indexes, flags and MTUs match what NECP COPY_INTERFACE
-// (kernel/bsd_net.cpp) already reports for the same interfaces, so the three
-// ways of asking — NECP, ioctl, sysctl — agree with each other. en0's
-// address comes from the host's own interfaces: the address the host itself
-// uses to reach the network. Where the host has no outward address, en0 is
-// still listed, but with no address — as on a phone with no network.
+// The flags and the enumeration format match upstream PR #235
+// (tiann/iDroid#235, "bridge Android Wi-Fi state to iOS en0", a contributor
+// PR tested to boot configd without crashes): en0's flags are the real
+// interface flags XNU reports, not the NECP COPY_INTERFACE value
+// (kernel/bsd_net.cpp still reports 0x1400 there — a different API).
+// en0's address comes from the host's own interfaces: the address the host
+// itself uses to reach the network. Where the host has no outward address,
+// en0 is still listed, but with no address — as on a phone with no network.
 //
 // Interface names, indexes, flag values and struct layouts are ABI facts
 // from Darwin's public headers (net/if.h, net/if_dl.h, net/route.h,
@@ -25,18 +27,25 @@
 
 namespace irun::trap::netif {
 
-// Darwin IFF flags (net/if.h).
-inline constexpr uint32_t kFlagUp = 0x1;
-inline constexpr uint32_t kFlagBroadcast = 0x2;
-inline constexpr uint32_t kFlagLoopback = 0x8;
-inline constexpr uint32_t kFlagRunning = 0x40;
-
+// Interface flags (Darwin net/if.h), as upstream PR #235 reports them.
+// The old en0 value 0x1400 (IFF_OACTIVE|IFF_LINK0, neither up nor running)
+// is not a state XNU ever reports for en0: an interface with an IP address
+// that claims to be down. configd crashed on that data (SIGSEGV NULL+4 at
+// 0x10002881c, 3x at boot in 0.3.3) — see kernel/bsd_sysctl.cpp.
 inline constexpr uint32_t kLoIndex = 1;
 inline constexpr uint32_t kEnIndex = 4;  // as in kernel/bsd_net.cpp
 inline constexpr uint32_t kLoMtu = 16384;
 inline constexpr uint32_t kEnMtu = 1500;
-// en0's flags as NECP COPY_INTERFACE reports them (IFF_OACTIVE|IFF_LINK0).
-inline constexpr uint32_t kEnFlags = 0x1400;
+inline constexpr uint32_t kLoFlags = 0x8049;  // UP|LOOPBACK|RUNNING|MULTICAST
+// en0 up (has an address): UP|BROADCAST|NOTRAILERS|RUNNING|SIMPLEX|MULTICAST.
+inline constexpr uint32_t kEnFlagsUp = 0x8863;
+// en0 down (no address): BROADCAST|NOTRAILERS|SIMPLEX|MULTICAST.
+inline constexpr uint32_t kEnFlagsDown = 0x8822;
+// en0's MAC when the host has none to give: a fixed locally-administered
+// unicast address, upstream PR #235's kEn0Mac. en0 always has a MAC; an
+// IFT_ETHER interface with no link-layer address is not a state configd
+// handles.
+inline constexpr uint8_t kEn0MacFallback[6] = {0x02, 0xd2, 0x7a, 0x00, 0x00, 0x01};
 
 struct Iface {
   const char* name;
@@ -54,9 +63,9 @@ struct Iface {
 // The host lookup runs on every call: interfaces come and go, and the call
 // is rare (an app enumerating interfaces, not a hot path).
 inline int list(Iface* out, int max) {
-  Iface lo{"lo0", kLoIndex, kFlagUp | kFlagLoopback | kFlagRunning, kLoMtu,
+  Iface lo{"lo0", kLoIndex, kLoFlags, kLoMtu,
            htonl(INADDR_LOOPBACK), htonl(0xff000000), true, {}, false};
-  Iface en{"en0", kEnIndex, kEnFlags, kEnMtu, 0, 0, false, {}, false};
+  Iface en{"en0", kEnIndex, kEnFlagsDown, kEnMtu, 0, 0, false, {}, false};
   ifaddrs* addrs = nullptr;
   if (::getifaddrs(&addrs) == 0) {
     // en0's address: the first IPv4 address on an up, non-loopback host
@@ -87,6 +96,12 @@ inline int list(Iface* out, int max) {
       }
     }
     ::freeifaddrs(addrs);
+  }
+  // en0's flags follow whether it has an address, and it always has a MAC.
+  en.flags = en.has_addr ? kEnFlagsUp : kEnFlagsDown;
+  if (!en.has_mac) {
+    memcpy(en.mac, kEn0MacFallback, 6);
+    en.has_mac = true;
   }
   int n = 0;
   if (max > n) out[n++] = lo;

@@ -303,16 +303,19 @@ Sys kern_proc_pid(int32_t pid, uint64_t oldp, uint64_t oldlenp) {
 }
 
 // NET_RT_IFLIST / NET_RT_IFLIST2 (CTL_NET, PF_ROUTE, 0, 3/6): the interface
-// list getifaddrs() and if_nameindex() read. Layouts follow Darwin's public
-// net/route.h and net/if.h as used by the Darwin 27.2 guest: if_msghdr is
-// 112 bytes (if_data at 16, 96 bytes), if_msghdr2 is 160 (if_data64 at 32,
-// 128 bytes; if_data64 has no timeval, unlike if_data), RTM_IFINFO 14,
-// RTM_IFINFO2 18, RTM_VERSION 5. The sizes are what the iPhoneOS 27.2 SDK's
-// net/if.h says (sizeof struct if_msghdr2 is 160, struct if_msghdr 112
-// there), and the guest test asserts them, with the field offsets. Each
-// record is its header followed by the sockaddrs its ifm_addrs names, in
-// RTAX order (netmask, link, address, broadcast); every piece is a
-// multiple of 4 bytes, so no padding is needed.
+// list getifaddrs() and if_nameindex() read. Layout follows XNU and upstream
+// PR #235 (tiann/iDroid#235, "bridge Android Wi-Fi state to iOS en0"): each
+// interface is an RTM_IFINFO/RTM_IFINFO2 record carrying ONLY the link
+// address (ifm_addrs = RTA_IFP) followed by a 24-byte sockaddr_dl, and —
+// when it has an IPv4 address — a separate RTM_NEWADDR record (20-byte
+// ifa_msghdr + netmask + address + broadcast). Inlining the IPv4 sockaddrs
+// into the RTM_IFINFO record is not what XNU emits: libSystem's getifaddrs
+// leaves ifa_addr NULL for such an entry, and configd dereferences it
+// (NULL+4 at 0x10002881c, three times at boot in 0.3.3, then launchd aborts
+// and the phone never reaches the Home Screen). Sizes are what the iPhoneOS
+// 27.2 SDK's net/if.h says (if_msghdr2 160 with if_data64 at 32, if_msghdr
+// 112 with if_data at 16), and the guest test asserts them, with the field
+// offsets.
 void put_sin(uint8_t* dst, uint32_t addr) {
   memset(dst, 0, 16);
   dst[0] = 16;  // sin_len
@@ -325,70 +328,76 @@ Sys rt_iflist(bool v2, int only_index, uint64_t oldp, uint64_t oldlenp, uint64_t
   if (!oldlenp) return oldp ? Sys::fail(d::EFAULT_) : Sys::ok();
   netif::Iface ifs[2];
   int n = netif::list(ifs, 2);
-  uint8_t out[1024];
+  uint8_t out[1024];  // two interfaces, at most 252 bytes each (184 + 68)
   size_t len = 0;
   for (int i = 0; i < n; ++i) {
     const netif::Iface& f = ifs[i];
     if (only_index && f.index != static_cast<uint32_t>(only_index)) continue;
     const uint8_t type = f.index == 1 ? 24 : 6;  // IFT_LOOP / IFT_ETHER
     const size_t name_len = strlen(f.name);
-    // sockaddr_dl (RTA_IFP): the name, then the link-layer address.
-    uint8_t dl[20] = {};
-    dl[0] = 20;  // sdl_len
-    dl[1] = 18;  // AF_LINK
+    const size_t hdr_len = v2 ? 160 : 112;
+    const size_t sdl_len = 24;  // sockaddr_dl padded to 24 (divisible by 4 and 8)
+    // RTM_IFINFO / RTM_IFINFO2: header + sockaddr_dl only.
+    uint8_t hdr[160] = {};
+    uint16_t msglen = static_cast<uint16_t>(hdr_len + sdl_len);
+    memcpy(hdr, &msglen, 2);
+    hdr[2] = 5;  // RTM_VERSION
+    hdr[3] = v2 ? 18 : 14;  // RTM_IFINFO2 / RTM_IFINFO
+    uint32_t addrs = 0x10;  // RTA_IFP only; the address is a RTM_NEWADDR below
+    memcpy(hdr + 4, &addrs, 4);
+    memcpy(hdr + 8, &f.flags, 4);
     uint16_t idx = static_cast<uint16_t>(f.index);
+    memcpy(hdr + 12, &idx, 2);
+    // if_data at 16 (v1) or if_data64 at 32 (v2).
+    uint8_t* id = hdr + (v2 ? 32 : 16);
+    id[0] = type;  // ifi_type
+    id[3] = f.has_mac ? 6 : 0;  // ifi_addrlen
+    id[4] = f.has_mac ? 14 : 0;  // ifi_hdrlen
+    memcpy(id + 8, &f.mtu, 4);  // ifi_mtu
+    // ifi_baudrate at if_data offset 16: 64-bit in if_data64, 32-bit in if_data.
+    if (f.index != 1) {  // en0: 866 Mb/s, as upstream; loopback has none
+      uint64_t baud64 = 866ull * 1000000ull;
+      if (v2) memcpy(id + 16, &baud64, 8);
+      else { uint32_t baud32 = 866000000u; memcpy(id + 16, &baud32, 4); }
+    }
+    // sockaddr_dl (AF_LINK = 18), padded to 24 bytes.
+    uint8_t dl[24] = {};
+    dl[0] = 24;  // sdl_len
+    dl[1] = 18;  // AF_LINK
     memcpy(dl + 2, &idx, 2);
     dl[4] = type;  // sdl_type
     dl[5] = static_cast<uint8_t>(name_len);  // sdl_nlen
     dl[6] = f.has_mac ? 6 : 0;  // sdl_alen
     memcpy(dl + 8, f.name, name_len);
     if (f.has_mac) memcpy(dl + 8 + name_len, f.mac, 6);
-    uint8_t sin[16], mask[16], brd[16];
-    if (f.has_addr) {
-      put_sin(sin, f.addr);
-      put_sin(mask, f.netmask);
-      if (f.index != 1) put_sin(brd, f.addr | ~f.netmask);
-    }
-    uint32_t addrs = 0x10;  // RTA_IFP
-    if (f.has_addr) addrs |= 0x20 | 0x4;  // RTA_IFA | RTA_NETMASK
-    if (f.has_addr && f.index != 1) addrs |= 0x80;  // RTA_BRD, not loopback
-    const size_t hdr_len = v2 ? 160 : 112;
-    size_t rec = hdr_len + 20;  // header + sockaddr_dl
-    if (f.has_addr) rec += 16 + 16 + (f.index != 1 ? 16 : 0);
-    uint8_t hdr[160] = {};
-    hdr[2] = 5;  // RTM_VERSION
-    hdr[3] = v2 ? 18 : 14;  // RTM_IFINFO2 / RTM_IFINFO
-    memcpy(hdr + 4, &addrs, 4);
-    memcpy(hdr + 8, &f.flags, 4);
-    memcpy(hdr + 12, &idx, 2);
-    if (v2) {
-      hdr[32] = type;  // if_data64.ifi_type
-      hdr[35] = f.has_mac ? 6 : 0;  // ifi_addrlen
-      hdr[36] = f.index == 1 ? 0 : 14;  // ifi_hdrlen
-      memcpy(hdr + 40, &f.mtu, 4);  // ifi_mtu
-    } else {
-      hdr[16] = type;  // if_data.ifi_type
-      hdr[19] = f.has_mac ? 6 : 0;  // ifi_addrlen
-      hdr[20] = f.index == 1 ? 0 : 14;  // ifi_hdrlen
-      memcpy(hdr + 24, &f.mtu, 4);  // ifi_mtu
-    }
-    uint16_t msglen = static_cast<uint16_t>(rec);
-    memcpy(hdr, &msglen, 2);
     memcpy(out + len, hdr, hdr_len);
     len += hdr_len;
-    if (f.has_addr) {  // RTAX order: netmask, link, address, broadcast
+    memcpy(out + len, dl, sdl_len);
+    len += sdl_len;
+    // RTM_NEWADDR: the interface's IPv4 address, as its own record.
+    if (f.has_addr) {
+      uint8_t a[20] = {};
+      uint16_t alen = 68;  // 20-byte ifa_msghdr + 3 x 16-byte sockaddr_in
+      memcpy(a, &alen, 2);
+      a[2] = 5;  // RTM_VERSION
+      a[3] = 0x0c;  // RTM_NEWADDR
+      uint32_t aaddrs = 0x04 | 0x20 | 0x80;  // RTA_NETMASK | RTA_IFA | RTA_BRD
+      memcpy(a + 4, &aaddrs, 4);
+      // aflags (a+8) = 0, index at a+12, metric (a+16) = 0.
+      memcpy(a + 12, &idx, 2);
+      memcpy(out + len, a, 20);
+      len += 20;
+      uint8_t sin[16], mask[16], brd[16];
+      put_sin(mask, f.netmask);
+      put_sin(sin, f.addr);
+      if (f.index != 1) put_sin(brd, f.addr | ~f.netmask);
+      else put_sin(brd, f.addr);  // loopback: the third address is itself
       memcpy(out + len, mask, 16);
       len += 16;
-    }
-    memcpy(out + len, dl, 20);
-    len += 20;
-    if (f.has_addr) {
       memcpy(out + len, sin, 16);
       len += 16;
-      if (f.index != 1) {
-        memcpy(out + len, brd, 16);
-        len += 16;
-      }
+      memcpy(out + len, brd, 16);
+      len += 16;
     }
   }
   uint64_t cap = 0;
