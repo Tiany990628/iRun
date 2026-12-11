@@ -34,6 +34,14 @@
 // gets the 16 bytes, then the samples as they are played. One that does not keep up loses
 // whole cycles, never part of one.
 //
+// The microphone ends at a third socket, on the port after the speaker's. The client
+// (the Android app, app/src/.../AudioRecordLink.java) sends the same 16 bytes first
+// (u32 'IDAU', u32 sample rate, u32 channels, u32 bits per sample: 48 kHz, 1 channel,
+// 16-bit, the one format the guest's driver takes), then interleaved PCM as it is
+// captured. The guest reads it from /dev/irun-audio-in: samples the guest has not read
+// yet are dropped, never queued, so a client that sends while nothing records loses
+// them, and the guest hears silence where none arrived.
+//
 // The battery's fuel gauge uses a Unix socket in the Android app's private directory.
 // The host's battery (Android's BatteryManager) is the phone's. The client writes one 40-byte
 // record whenever it changes: u32 'IDBT', then i32 each: percent, BatteryManager status,
@@ -93,5 +101,11 @@ void changed(bool shown_by_host = false);
 // O_CLOEXEC if asked. Writes never wait. -1 with errno on failure.
 inline constexpr char kAudioDevice[] = "/dev/irun-audio";
 int audio_open(bool cloexec);
+
+// Opens the microphone (kAudioInDevice in devfs): the descriptor the guest reads from,
+// with O_CLOEXEC if asked. Reads never wait for the client: what has not arrived is
+// simply not there. -1 with errno on failure.
+inline constexpr char kAudioInDevice[] = "/dev/irun-audio-in";
+int audio_in_open(bool cloexec);
 
 }  // namespace irun::hostlink

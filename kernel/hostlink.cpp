@@ -450,6 +450,108 @@ void* audio_main(void* arg) {
   return nullptr;
 }
 
+// ---- the microphone ----
+
+// What the socket's client sends (the format first, then PCM), into `out` for the guest
+// to read. Ends when the guest has closed the device.
+void* audio_in_main(void* arg) {
+  const int out = static_cast<int>(reinterpret_cast<intptr_t>(arg));
+  int ls = -1;
+  if (g_port > 0) {
+    ls = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+    int one = 1;
+    setsockopt(ls, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+    sockaddr_in sa{};
+    sa.sin_family = AF_INET;
+    sa.sin_port = htons(static_cast<uint16_t>(g_port + 2));
+    sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    if (ls < 0 || bind(ls, reinterpret_cast<sockaddr*>(&sa), sizeof sa) != 0 || listen(ls, 1) != 0) {
+      logf("ikernel: audio-in link: cannot listen on 127.0.0.1:%d: errno %d", g_port + 2, errno);
+      if (ls >= 0) close(ls);
+      ls = -1;
+    } else {
+      logf("ikernel: audio-in link on 127.0.0.1:%d", g_port + 2);
+    }
+  }
+  int client = -1;
+  bool client_has_format = false;
+  uint8_t header[16];
+  size_t header_have = 0;
+  std::vector<uint8_t> record(1 << 16);
+  auto drop_client = [&] {
+    if (client >= 0) close(client);
+    client = -1;
+    client_has_format = false;
+    header_have = 0;
+  };
+  while (true) {
+    pollfd fds[3] = {{out, POLLIN, 0},
+                     {ls, POLLIN, 0},
+                     {client, POLLIN, 0}};
+    if (poll(fds, 3, -1) < 0) {
+      if (errno == EINTR) continue;
+      break;
+    }
+    if (fds[0].revents & (POLLIN | POLLHUP | POLLERR)) {
+      // The guest never writes to the microphone: a readable end means it closed.
+      uint8_t byte;
+      ssize_t r = recv(out, &byte, 1, MSG_DONTWAIT);
+      if (r == 0) break;
+      if (r < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) break;
+      // r > 0: a write from the guest, which there should not be; dropped.
+    }
+    if (fds[1].revents & POLLIN) {
+      int fd = accept4(ls, nullptr, nullptr, SOCK_CLOEXEC);
+      if (fd >= 0) {  // the newcomer is the client
+        drop_client();
+        int one = 1;
+        setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+        client = fd;
+      }
+    }
+    if (client >= 0 && (fds[2].revents & (POLLIN | POLLHUP | POLLERR))) {
+      if (!client_has_format) {
+        ssize_t r = recv(client, header + header_have, sizeof header - header_have, MSG_DONTWAIT);
+        if (r == 0) {
+          drop_client();
+        } else if (r > 0) {
+          header_have += static_cast<size_t>(r);
+          if (header_have == sizeof header) {
+            uint32_t f[4] = {};
+            memcpy(f, header, sizeof f);
+            // The driver's one format: anything else would be heard wrong.
+            if (f[0] != kAudioMagic || f[1] != 48000 || f[2] != 1 || f[3] != 16) {
+              logf("ikernel: audio-in link: unexpected format (%u Hz, %u channels, %u bits)", f[1], f[2], f[3]);
+              drop_client();
+            } else {
+              client_has_format = true;
+              logf("ikernel: microphone: %u Hz, %u channel, %u bits", f[1], f[2], f[3]);
+            }
+          }
+        } else if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) {
+          drop_client();
+        }
+      } else {
+        ssize_t r = recv(client, record.data(), record.size(), MSG_DONTWAIT);
+        if (r == 0) {
+          drop_client();
+        } else if (r > 0) {
+          // Into the guest: what it has not read is dropped, never queued.
+          ssize_t w = send(out, record.data(), static_cast<size_t>(r), MSG_NOSIGNAL | MSG_DONTWAIT);
+          if (w < 0 && errno == EPIPE) break;  // the guest closed the device
+          // EAGAIN: the guest is not reading; this chunk is lost.
+        } else if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) {
+          drop_client();
+        }
+      }
+    }
+  }
+  drop_client();
+  if (ls >= 0) close(ls);
+  close(out);
+  return nullptr;
+}
+
 }  // namespace
 
 int audio_open(bool cloexec) {
@@ -463,6 +565,28 @@ int audio_open(bool cloexec) {
   pthread_attr_init(&attr);
   pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
   int e = create_host_thread(&t, &attr, audio_main, reinterpret_cast<void*>(static_cast<intptr_t>(pair[0])));
+  pthread_attr_destroy(&attr);
+  if (e != 0) {
+    close(pair[0]);
+    close(pair[1]);
+    errno = e;
+    return -1;
+  }
+  return pair[1];
+}
+
+int audio_in_open(bool cloexec) {
+  // A stream, so that a read takes what has arrived and no more: the guest reads in
+  // whole IO cycles, and the client's writes are not cycle-sized.
+  int pair[2];
+  if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, pair) != 0) return -1;
+  fcntl(pair[0], F_SETFL, fcntl(pair[0], F_GETFL) | O_NONBLOCK);  // writes to the guest never wait
+  if (!cloexec) fcntl(pair[1], F_SETFD, 0);
+  pthread_t t;
+  pthread_attr_t attr;
+  pthread_attr_init(&attr);
+  pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+  int e = create_host_thread(&t, &attr, audio_in_main, reinterpret_cast<void*>(static_cast<intptr_t>(pair[0])));
   pthread_attr_destroy(&attr);
   if (e != 0) {
     close(pair[0]);

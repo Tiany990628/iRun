@@ -28,5 +28,6 @@ scripts/install-audio.sh
 scripts/install-installer.sh
 adb forward tcp:27042 tcp:27042 >/dev/null
 adb forward tcp:27043 tcp:27043 >/dev/null
+adb forward tcp:27044 tcp:27044 >/dev/null
 adb shell "cd $D && (setsid ./irun-kernel --root root $* /sbin/launchd > boot.log 2>&1 < /dev/null &)"
 echo "iOS is booting on the device (shell user). tools/panel.py shows and drives its screen."

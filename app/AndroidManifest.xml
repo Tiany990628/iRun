@@ -6,6 +6,8 @@
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="33" />
     <!-- The panel link is a TCP socket on the loopback interface. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The microphone: what the phone's microphone hears (AudioRecordLink). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- The first-run guide: the firmware's download (DownloadService) and the checks. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

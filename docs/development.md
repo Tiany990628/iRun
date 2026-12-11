@@ -121,6 +121,15 @@ adb forward tcp:27043 tcp:27043
 tools/panel.py listen out.wav 10
 ```
 
+**Audio-in link (port `27044`):** the microphone the other way — the app sends what
+this device's microphone hears (48 kHz mono 16-bit) into `/dev/irun-audio-in`. From a
+computer, a WAV file can stand in for the microphone:
+
+```sh
+adb forward tcp:27044 tcp:27044
+tools/panel.py speak in.wav 10
+```
+
 ## Data volume & shared cache updates
 
 ### Data volume (`scripts/prepare-data.sh`)

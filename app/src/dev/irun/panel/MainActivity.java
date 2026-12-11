@@ -3,6 +3,8 @@
 package dev.irun.panel;
 
 import android.app.Activity;
+import android.content.pm.PackageManager;
+import android.Manifest;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.WindowInsets;
@@ -20,6 +22,8 @@ import android.window.OnBackInvokedDispatcher;
 public final class MainActivity extends Activity {
     private PanelLink link;
     private AudioLink sound;
+    private AudioRecordLink mic;
+    private boolean started;
     private PanelView panel;
     private HomeReady homeReady;
 
@@ -37,6 +41,10 @@ public final class MainActivity extends Activity {
             return;
         }
         BatteryLink.start(this);  // the phone's battery, for the iOS running here
+        // The microphone, for the phone's: asked for once, here, so the phone has one
+        // before anything records (AudioRecordLink starts once it is granted).
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, 2);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         // The whole screen, under the system bars (hidden, onWindowFocusChanged) and around
         // a camera cutout, as the phone's own panel goes around its.
@@ -177,8 +185,19 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 2 && started && mic == null && grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            mic = new AudioRecordLink();
+            mic.start();
+        }
+    }
+
+    @Override
     protected void onStart() {
         super.onStart();
+        started = true;
         final android.content.Context app = getApplicationContext();
         new Thread(() -> {  // (it looks for a running system over the network first)
             boolean first = Setup.firstBoot(app);  // before the boot: it makes what tells
@@ -192,10 +211,19 @@ public final class MainActivity extends Activity {
         link.start();
         sound = new AudioLink();
         sound.start();
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            mic = new AudioRecordLink();
+            mic.start();
+        }
     }
 
     @Override
     protected void onStop() {
+        started = false;
+        if (mic != null) {
+            mic.stop();
+            mic = null;
+        }
         sound.stop();
         link.stop();
         homeReady.stop();

@@ -131,11 +131,18 @@ the app's network access:
   most 30 FPS on the CPU path) and panel power state go out; touches and button events come
   in. Serves multiple clients simultaneously (both the Android app and `tools/panel.py`).
 - **Audio link.** A second TCP socket on `127.0.0.1:27043`. The driver in iOS's audio server
-  (`guest/audio/irun_audio.c`: an `AudioServerPlugIn` exposing one output device named
+  (`guest/audio/irun_audio.c`: an `AudioServerPlugIn` exposing one device named
   `Speaker`, matching the firmware's built-in speaker routing) writes each mixed cycle to
   `/dev/irun-audio` (a synthetic device exposed by `ikernel`), which streams 16-bit stereo
   48 kHz PCM to connected clients only while audio is playing. Everything above the driver
   (sessions, routing, volume, mixing) is unmodified iOS.
+- **Audio-in link.** A third TCP socket on `127.0.0.1:27044`, the other direction: the
+  Android app (`app/src/.../AudioRecordLink.java`, `RECORD_AUDIO`) sends what this
+  device's microphone hears — 16-bit mono 48 kHz PCM, the same 16-byte header first —
+  and the driver reads it from `/dev/irun-audio-in` as the device's input stream, so
+  Voice Memos, voice notes, dictation, and Siri hear the microphone. Where nothing has
+  arrived the cycle is silence, and samples the guest has not read are dropped, never
+  queued.
 
 ## Repository layout
 

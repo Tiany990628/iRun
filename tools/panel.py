@@ -12,10 +12,12 @@
   tools/panel.py watch DIR [seconds]       # saves every frame received meanwhile
   tools/panel.py rec swipe ... save DIR 5  # every 5th frame presented during the actions
   tools/panel.py listen out.wav [seconds]  # the speaker (the audio link, port 27043), for 5 s
+  tools/panel.py speak in.wav [seconds]   # the microphone (the audio-in link, port 27044)
 
 Several commands can follow each other: `swipe ... shot after.png` (a shot after an
-action waits a moment for the screen to settle). `listen` stands alone: the speaker has
-its own socket (`adb forward tcp:27043 tcp:27043`), served once the audio server is up.
+action waits a moment for the screen to settle). `listen` and `speak` stand alone: the
+speaker has its own socket (`adb forward tcp:27043 tcp:27043`), served once the audio
+server is up, and the microphone its own (`adb forward tcp:27044 tcp:27044`).
 """
 import socket
 import struct
@@ -145,9 +147,37 @@ def listen(path, seconds):
     print(f"{path}: {rate} Hz, {channels} channels, {bits} bits; {heard // frame / rate:.2f} s of sound in {seconds:g} s")
 
 
+def speak(path, seconds):
+    """Sends a WAV file's samples to the microphone, in real time, for up to `seconds`
+    (the file's length, if shorter). The file must be what the link takes: 48 kHz, mono,
+    16-bit. Samples the guest has not read yet are dropped by the link, so the file is
+    sent a cycle at a time rather than all at once."""
+    import wave
+
+    with wave.open(path, "rb") as w:
+        rate, channels, bits = w.getframerate(), w.getnchannels(), w.getsampwidth() * 8
+        frames = w.readframes(w.getnframes())
+    if (rate, channels, bits) != (48000, 1, 16):
+        sys.exit(f"speak: {path} is {rate} Hz, {channels} channels, {bits} bits; the microphone takes 48 kHz mono 16-bit")
+    frame = channels * bits // 8
+    s = socket.create_connection(("127.0.0.1", 27044))
+    s.sendall(struct.pack("<4I", AUDIO, rate, channels, bits))
+    step = rate // 100 * frame  # 10 ms
+    start = time.time()
+    for at in range(0, len(frames), step):
+        if time.time() - start >= seconds:
+            break
+        s.sendall(frames[at:at + step])
+        time.sleep(0.01)
+    print(f"{path}: {len(frames) // frame / rate:.2f} s sent to the microphone")
+
+
 def main(argv):
     if argv[:1] == ["listen"] and len(argv) >= 2:
         listen(argv[1], float(argv[2]) if len(argv) > 2 else 5)
+        return
+    elif argv[:1] == ["speak"] and len(argv) >= 2:
+        speak(argv[1], float(argv[2]) if len(argv) > 2 else 5)
         return
     s = socket.create_connection(("127.0.0.1", 27042))
     s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
