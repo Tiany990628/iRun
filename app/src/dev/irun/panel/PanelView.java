@@ -205,38 +205,59 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     }
 
     /**
-     * Excludes the middle 200 dp of the left edge (Android's per-edge cap) from system Back
-     * gestures while iOS is showing, and clears exclusions while iOS is unavailable so Android
-     * Back still exits the task during boot, sleep, or disconnect. The right edge is left to
-     * Android along its whole length: a back from it is iOS's Home (MainActivity), which a strip
-     * of the edge where it did nothing would make hard to find. That costs the few swipes iOS
-     * apps take from the right edge (Safari's forward): they reached iOS in that strip alone
-     * before, and reach it nowhere on the edge now.
+     * iPhone14,7: the status bar is 44 pt of its 844 pt height, and the home-indicator
+     * zone — where a swipe up goes Home — is the bottom 34 pt. Those are the strips this
+     * view keeps for iOS: a swipe starting in one reaches the panel as a touch, instead
+     * of Android's Home gesture or its notification shade. The strips run the full width
+     * of this view and out to its edges, because a finger starts at the rim of the glass.
+     * They are as tall as the system honors: 200 dp, far more than any home-gesture start
+     * point. The strips stop the Home exit, not the bars appearing: a bottom-edge swipe
+     * still asks the system for its bars transiently (the home gesture cannot be opted
+     * out of), so MainActivity hides the bars again the moment they show.
+     */
+    private static final float STATUS_BAR_FRACTION = 44f / 844f;
+    private static final float HOME_INDICATOR_FRACTION = 34f / 844f;
+    /** The tallest an exclusion strip may be, in dp: the system's vertical cap. */
+    private static final int GESTURE_STRIP_DP = 200;
+    private java.util.List<Rect> lastExclusionRects;  // main thread: the rects last sent, to skip repeats
+
+    /**
+     * Keeps the top and bottom strips for iOS (above), and while iOS is showing also
+     * excludes the middle 200 dp of the left edge (Android's per-edge cap) from system
+     * Back gestures. The right edge is left to Android along its whole length: a back
+     * from it is iOS's Home (MainActivity).
      */
     @android.annotation.TargetApi(29)
     private void updateGestureExclusion(int width, int height) {
-        if (!showsIos()) {
-            if (exclusionActive || exclusionWidth != 0) {
-                exclusionActive = false;
-                exclusionWidth = exclusionHeight = 0;
-                setSystemGestureExclusionRects(Collections.emptyList());
-            }
-            return;
-        }
         if (width <= 0 || height <= 0) return;
         float density = getResources().getDisplayMetrics().density;
-        if (exclusionActive && width == exclusionWidth && height == exclusionHeight
-                && density == exclusionDensity) return;
-        int exclW = Math.min(width / 2, (int) Math.ceil(GESTURE_EXCLUSION_WIDTH_DP * density));
-        int exclH = Math.min(height, (int) (GESTURE_EXCLUSION_HEIGHT_DP * density));
-        if (exclW <= 0 || exclH <= 0) return;
-        exclusionActive = true;
-        exclusionWidth = width;
-        exclusionHeight = height;
-        exclusionDensity = density;
-        int exclTop = (height - exclH) / 2;
-        setSystemGestureExclusionRects(Collections.singletonList(
-                new Rect(0, exclTop, exclW, exclTop + exclH)));
+        int cap = Math.round(GESTURE_STRIP_DP * density);
+        float statusBottom = 0, homeTop = height;  // the panel's own zones, once it has a size
+        synchronized (lock) {
+            if (screen.width() > 0 && screen.height() > 0) {
+                statusBottom = screen.top + STATUS_BAR_FRACTION * screen.height();
+                homeTop = screen.bottom - HOME_INDICATOR_FRACTION * screen.height();
+            }
+        }
+        int topStrip = Math.min(height, Math.max(cap, Math.round(statusBottom)));
+        int bottomStrip = Math.max(0, Math.min(height - cap, Math.round(homeTop)));
+        if (bottomStrip < topStrip) {  // a short view: the strips meet halfway, never cross
+            topStrip = bottomStrip = height / 2;
+        }
+        java.util.List<Rect> rects = new java.util.ArrayList<>(3);
+        rects.add(new Rect(0, 0, width, topStrip));
+        rects.add(new Rect(0, bottomStrip, width, height));
+        if (showsIos()) {
+            int exclW = Math.min(width / 2, (int) Math.ceil(GESTURE_EXCLUSION_WIDTH_DP * density));
+            int exclH = Math.min(height, (int) (GESTURE_EXCLUSION_HEIGHT_DP * density));
+            if (exclW > 0 && exclH > 0) {
+                int exclTop = (height - exclH) / 2;
+                rects.add(new Rect(0, exclTop, exclW, exclTop + exclH));
+            }
+        }
+        if (rects.equals(lastExclusionRects)) return;
+        lastExclusionRects = rects;
+        setSystemGestureExclusionRects(rects);
     }
 
     @Override

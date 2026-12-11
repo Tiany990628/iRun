@@ -221,7 +221,13 @@ public final class MainActivity extends Activity {
         getWindow().setAttributes(attrs);
     }
 
-    /** Re-hides system bars if they stay visible unexpectedly, without fighting transient peeks or IME. */
+    /**
+     * The system bars, once hidden, come back for a moment when the user swipes from an
+     * edge — and the exclusion rects cannot stop that: the home gesture cannot be opted
+     * out of, so a swipe up from the bottom still asks for the bars transiently. Hide
+     * them again the moment they show, so they flash at most instead of standing for
+     * seconds and letting the next swipe leave to Android.
+     */
     @android.annotation.TargetApi(30)
     private void installImmersiveInsetsListener() {
         View decor = getWindow().getDecorView();
@@ -230,10 +236,7 @@ public final class MainActivity extends Activity {
                     && (insets.isVisible(WindowInsets.Type.statusBars())
                         || insets.isVisible(WindowInsets.Type.navigationBars()))
                     && !insets.isVisible(WindowInsets.Type.ime())) {
-                v.removeCallbacks(reapplyImmersive);
-                v.postDelayed(reapplyImmersive, IMMERSIVE_REHIDE_DELAY_MS);
-            } else {
-                v.removeCallbacks(reapplyImmersive);
+                applyImmersiveMode();
             }
             return v.onApplyWindowInsets(insets);
         });
