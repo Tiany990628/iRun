@@ -329,6 +329,8 @@ public final class MainActivity extends Activity {
             mic = new AudioRecordLink();
             mic.start();
         }
+        if (requestCode == CameraLink.REQUEST && camera != null)
+            camera.permissionResult(grantResults.length != 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED);
     }
 
     @Override
@@ -383,12 +385,6 @@ public final class MainActivity extends Activity {
         @Override public void onAudioDevicesRemoved(android.media.AudioDeviceInfo[] removed) { applyGuestVolume(); }
     };
 
-    @Override
-    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
-        super.onRequestPermissionsResult(request, permissions, results);
-        if (request == CameraLink.REQUEST && camera != null)
-            camera.permissionResult(results.length != 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED);
-    }
 
     /**
      * iOS's volume: the phone's media volume follows it, so the sound heard is the volume the
