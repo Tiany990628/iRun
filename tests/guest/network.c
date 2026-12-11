@@ -7,7 +7,6 @@
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <net/if_dl.h>
-#include <net/route.h>
 #include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,6 +20,22 @@
 #include <unistd.h>
 
 enum { ip_out_if = 0x25e0 };  // Darwin private IP_OUT_IF
+
+// <net/route.h> is not in the iOS SDK: the route-sysctl values this test
+// needs, from Darwin's public net/route.h (ABI constants and layout, not
+// copied code). if_msghdr2 is 176 bytes: the header above, then if_data64.
+enum { net_rt_iflist2 = 6, rtm_ifinfo2 = 18 };
+struct if_msghdr2 {
+  unsigned short ifm_msglen;
+  unsigned char ifm_version;
+  unsigned char ifm_type;
+  int ifm_addrs;
+  int ifm_flags;
+  unsigned short ifm_index;
+  int ifm_snd_len, ifm_snd_maxlen, ifm_snd_drops, ifm_timer;
+  unsigned char ifm_data[144];  // struct if_data64, unread here
+};
+_Static_assert(sizeof(struct if_msghdr2) == 176, "if_msghdr2 layout");
 
 static int datagram(struct sockaddr* addr);
 static int sockopts_and_close_reuse(void);
@@ -200,7 +215,7 @@ static int ifaddrs_check(void) {
   }
   close(fd);
   // sysctl NET_RT_IFLIST2, the records getifaddrs() itself parses.
-  int mib[6] = {CTL_NET, PF_ROUTE, 0, 0, NET_RT_IFLIST2, 0};
+  int mib[6] = {CTL_NET, PF_ROUTE, 0, 0, net_rt_iflist2, 0};
   size_t needed = 0;
   if (sysctl(mib, 6, NULL, &needed, NULL, 0) != 0) { perror("sysctl iflist2 size"); return 1; }
   char* b = malloc(needed);
@@ -213,7 +228,7 @@ static int ifaddrs_check(void) {
   for (char* p = b; p < b + needed;) {
     struct if_msghdr2* m = (struct if_msghdr2*)p;
     if (m->ifm_msglen == 0 || p + m->ifm_msglen > b + needed) break;
-    if (m->ifm_type == RTM_IFINFO2) {
+    if (m->ifm_type == rtm_ifinfo2) {
       struct sockaddr* sa = (struct sockaddr*)(m + 1);
       for (int bit = 0; bit < 8; ++bit) {
         if (!(m->ifm_addrs & (1 << bit))) continue;
