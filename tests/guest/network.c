@@ -21,21 +21,14 @@
 
 enum { ip_out_if = 0x25e0 };  // Darwin private IP_OUT_IF
 
-// <net/route.h> is not in the iOS SDK: the route-sysctl values this test
-// needs, from Darwin's public net/route.h (ABI constants and layout, not
-// copied code). if_msghdr2 is 176 bytes: the header above, then if_data64.
+// <net/route.h> is not in the iOS SDK: the two route-sysctl numbers this
+// test needs, from Darwin's public net/route.h (ABI constants). struct
+// if_msghdr2 comes from the SDK's <net/if.h> instead.
+// The sizes below are what the kernel must emit: if_msghdr2 is 160 bytes
+// (if_data64 at 32), if_msghdr 104 (if_data at 16).
 enum { net_rt_iflist2 = 6, rtm_ifinfo2 = 18 };
-struct if_msghdr2 {
-  unsigned short ifm_msglen;
-  unsigned char ifm_version;
-  unsigned char ifm_type;
-  int ifm_addrs;
-  int ifm_flags;
-  unsigned short ifm_index;
-  int ifm_snd_len, ifm_snd_maxlen, ifm_snd_drops, ifm_timer;
-  unsigned char ifm_data[144];  // struct if_data64, unread here
-};
-_Static_assert(sizeof(struct if_msghdr2) == 176, "if_msghdr2 layout");
+_Static_assert(sizeof(struct if_msghdr2) == 160, "if_msghdr2 layout");
+_Static_assert(sizeof(struct if_msghdr) == 104, "if_msghdr layout");
 
 static int datagram(struct sockaddr* addr);
 static int sockopts_and_close_reuse(void);
