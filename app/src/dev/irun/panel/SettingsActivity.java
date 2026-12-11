@@ -359,7 +359,9 @@ public final class SettingsActivity extends Activity {
                 Log.w(TAG, "no lasting permission for " + u, e);
             }
         }
-        FileTransfer.handle(this, new Intent(FileTransfer.ACTION).setClipData(clip));
+        Intent intent = new Intent(FileTransfer.ACTION);
+        intent.setClipData(clip);
+        FileTransfer.handle(this, intent);
     }
 
     private void feedback() {
