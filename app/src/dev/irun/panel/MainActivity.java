@@ -17,7 +17,7 @@ import android.window.OnBackAnimationCallback;
 import android.window.OnBackInvokedDispatcher;
 
 /**
- * The iPhone that runs on this device: boots it (Kernel) and shows its screen, on the whole
+ * The iPhone (or the Apple Watch: Device) that runs on this device: boots it (Kernel) and shows its screen, on the whole
  * of this one's, with its sound. The Android volume keys are the phone's volume keys; there
  * is no side button (iOS is set not to lock: tools/fwprep/data.go).
  */
@@ -32,6 +32,16 @@ public final class MainActivity extends Activity {
     @Override
     protected void attachBaseContext(android.content.Context base) {
         super.attachBaseContext(LocaleHelper.wrap(base));
+    }
+
+    private boolean watch;
+
+    /** The watch's case around its panel, with the Digital Crown and the side button (WatchCase). */
+    private android.view.View withWatchCase(PanelView panel) {
+        android.widget.FrameLayout all = new android.widget.FrameLayout(this);
+        all.addView(panel);
+        all.addView(new WatchCase(this, panel, () -> link));
+        return all;
     }
 
     @Override
@@ -57,8 +67,10 @@ public final class MainActivity extends Activity {
         panel = new PanelView(this);
         link = new PanelLink(panel);
         panel.setLink(link);
-        homeReady = new HomeReady(this, panel);
-        setContentView(panel);
+        watch = Device.current(this) == Device.WATCH;
+        // The watch's system has no daemon of ours to say its face is up (PanelView waits instead).
+        if (!watch) homeReady = new HomeReady(this, panel);
+        if (watch) setContentView(withWatchCase(panel)); else setContentView(panel);
         applyImmersiveMode();
         if (Build.VERSION.SDK_INT >= 34) followBackGestures();
         else if (Build.VERSION.SDK_INT >= 33) takeBack();
@@ -168,11 +180,11 @@ public final class MainActivity extends Activity {
         switch (e.getKeyCode()) {
             case KeyEvent.KEYCODE_VOLUME_UP:
                 page = PanelLink.USAGE_PAGE_CONSUMER;
-                usage = PanelLink.USAGE_VOLUME_UP;
+                usage = watch ? PanelLink.USAGE_HOME : PanelLink.USAGE_VOLUME_UP;
                 break;
             case KeyEvent.KEYCODE_VOLUME_DOWN:
                 page = PanelLink.USAGE_PAGE_CONSUMER;
-                usage = PanelLink.USAGE_VOLUME_DOWN;
+                usage = watch ? PanelLink.USAGE_POWER : PanelLink.USAGE_VOLUME_DOWN;
                 break;
             default:
                 usage = keyboardUsage(e.getKeyCode());
@@ -319,9 +331,10 @@ public final class MainActivity extends Activity {
         new Thread(() -> {  // (it looks for a running system over the network first)
             boolean first = Setup.firstBoot(app);  // before the boot: it makes what tells
             Kernel.State state = Kernel.boot(app);
-            homeReady.start();  // after the boot: a new one has removed what the last said
+            if (homeReady != null) homeReady.start();  // after the boot: a new one has removed what the last said
             if (state == Kernel.State.FAILED)
-                panel.setStatus(app.getString(R.string.status_failed), app.getString(R.string.status_failed_detail));
+                panel.setStatus(Device.current(app).words(app.getString(R.string.status_failed)).toString(),
+                        app.getString(R.string.status_failed_detail));
             else if (first)
                 panel.setStatus(app.getString(R.string.status_first_boot), app.getString(R.string.status_first_boot_detail));
         }, "boot").start();
@@ -353,7 +366,7 @@ public final class MainActivity extends Activity {
         if (camera != null) { camera.close(); camera = null; }
         sound.stop();
         link.stop();
-        homeReady.stop();
+        if (homeReady != null) homeReady.stop();
         link = new PanelLink(panel);
         panel.setLink(link);
         super.onStop();

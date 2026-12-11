@@ -70,18 +70,21 @@ final class Installer {
     static void handle(Context c, Intent intent) {
         if (intent == null || !ACTION.equals(intent.getAction()) || intent.getClipData() == null) return;
         Context app = c.getApplicationContext();
+        // The iPhone's inbox, whatever device the app is by the time a file is unpacked: the
+        // installer daemon is the iPhone's (InstallActivity takes no file as another device).
+        File home = Device.PHONE.home(app);
         ClipData clip = intent.getClipData();
         for (int i = 0; i < clip.getItemCount(); i++) {
             Uri u = clip.getItemAt(i).getUri();
             if (u == null) continue;
             String name = displayName(app, u);
             if (name != null && !name.toLowerCase(Locale.ROOT).endsWith(".ipa")) continue;
-            worker.execute(() -> install(app, u));
+            worker.execute(() -> install(app, home, u));
         }
     }
 
-    private static void install(Context c, Uri uri) {
-        File inbox = new File(Kernel.home(c), "root/private/var/mobile/Media/iRunInbox");
+    private static void install(Context c, File home, Uri uri) {
+        File inbox = new File(home, "root/private/var/mobile/Media/iRunInbox");
         String name = displayName(c, uri);
         if (name == null) name = String.valueOf(uri.getLastPathSegment());
         String entry = new SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(new Date());

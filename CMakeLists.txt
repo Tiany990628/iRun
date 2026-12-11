@@ -18,6 +18,7 @@ add_executable(irun-kernel
   kernel/loader.cpp
   kernel/commpage.cpp
   kernel/path.cpp
+  kernel/identity.cpp
   kernel/signals.cpp
   kernel/isa_compat.cpp
   kernel/entry.S

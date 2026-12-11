@@ -24,7 +24,7 @@ static void read_copy_tail(void) { _exit(g_dst[kHalf] == 0 ? 0 : g_dst[kHalf] ==
 static void write_copy_tail(void) { g_dst[kHalf] = 1; }
 
 int main(void) {
-  char file[] = "/tmp/idroid-abi-vmcopy.XXXXXX";
+  char file[] = "/tmp/irun-abi-vmcopy.XXXXXX";
   int fd = mkstemp(file);
   unlink(file);
   REC("file of half the mapping", "r=%d", fd < 0 ? -1 : ftruncate(fd, kHalf));
