@@ -61,7 +61,10 @@ public final class MainActivity extends Activity {
         applyImmersiveMode();
         if (Build.VERSION.SDK_INT >= 34) followBackGestures();
         else if (Build.VERSION.SDK_INT >= 33) takeBack();
-        if (savedInstanceState == null) Installer.handle(this, getIntent());  // IPA files (InstallActivity)
+        if (savedInstanceState == null) {  // shared files (InstallActivity)
+            Installer.handle(this, getIntent());  // IPA files
+            FileTransfer.handle(this, getIntent());  // any other file, to iOS's Files
+        }
         UpdateCheck.onLaunch(this);  // a newer release on GitHub: offered in a dialog
     }
 
@@ -69,6 +72,7 @@ public final class MainActivity extends Activity {
     protected void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent);
         Installer.handle(this, intent);
+        FileTransfer.handle(this, intent);
     }
 
     /** A back with no gesture to follow — the back key: out of the app, to Android. This

@@ -65,14 +65,18 @@ final class Installer {
         return null;
     }
 
-    /** Installs the files of an ACTION intent (in its clip), one after the other. */
+    /** Installs the files of an ACTION intent (in its clip), one after the other. A file
+     *  that is not an IPA is FileTransfer's (MainActivity calls both on the same intent). */
     static void handle(Context c, Intent intent) {
         if (intent == null || !ACTION.equals(intent.getAction()) || intent.getClipData() == null) return;
         Context app = c.getApplicationContext();
         ClipData clip = intent.getClipData();
         for (int i = 0; i < clip.getItemCount(); i++) {
             Uri u = clip.getItemAt(i).getUri();
-            if (u != null) worker.execute(() -> install(app, u));
+            if (u == null) continue;
+            String name = displayName(app, u);
+            if (name != null && !name.toLowerCase(Locale.ROOT).endsWith(".ipa")) continue;
+            worker.execute(() -> install(app, u));
         }
     }
 
@@ -302,8 +306,9 @@ final class Installer {
         return -1;
     }
 
-    /** A byte into the daemon's FIFO; nothing if nobody reads it (iOS not running yet). */
-    private static void wake(File fifo) {
+    /** A byte into the daemon's FIFO; nothing if nobody reads it (iOS not running yet).
+     *  Shared with FileTransfer: the same FIFO wakes installd for both inboxes. */
+    static void wake(File fifo) {
         try {
             FileDescriptor fd = Os.open(fifo.getPath(), OsConstants.O_WRONLY | OsConstants.O_NONBLOCK, 0);
             try {

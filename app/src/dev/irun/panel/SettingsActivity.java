@@ -3,7 +3,9 @@
 package dev.irun.panel;
 
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -13,6 +15,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -20,6 +23,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 
 import java.io.ByteArrayOutputStream;
@@ -34,6 +38,9 @@ import java.io.InputStream;
  */
 public final class SettingsActivity extends Activity {
     private enum Page { MAIN, ABOUT, LICENSES, TEXT, LANGUAGE }
+
+    private static final String TAG = "iRun";
+    private static final int PICK_FILE = 1;
 
     private static final int WHITE = 0xFFF5F5F7, GREY = 0xFF8E8E93, GREEN = 0xFF3DDC84, RED = 0xFFFF453A,
             CARD = 0xFF1C1C1E, LINE = 0xFF38383A;
@@ -151,6 +158,8 @@ public final class SettingsActivity extends Activity {
         row(g, getString(R.string.settings_feedback), getString(R.string.settings_feedback_detail), v -> feedback());
         logsDetail = row(g, getString(R.string.settings_logs), getString(R.string.settings_logs_detail), v -> shareLogs());
         if (collecting) logsDetail.setText(R.string.logs_collecting);
+        g = group(null);
+        row(g, getString(R.string.settings_send_file), getString(R.string.settings_send_file_detail), v -> sendFile());
         g = group(null);
         row(g, getString(R.string.settings_language), languageName(), v -> go(Page.LANGUAGE));
         g = group(null);
@@ -318,6 +327,39 @@ public final class SettingsActivity extends Activity {
                 if (z != null) LogShare.share(this, z);
             });
         }, "logs").start();
+    }
+
+    /** Pick files (the Storage Access Framework) to send to iOS's Files. */
+    private void sendFile() {
+        if (Setup.needed(this)) {
+            Toast.makeText(this, R.string.ipa_no_ios, Toast.LENGTH_LONG).show();
+            return;
+        }
+        Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        pick.addCategory(Intent.CATEGORY_OPENABLE);
+        pick.setType("*/*");
+        pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        startActivityForResult(pick, PICK_FILE);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != PICK_FILE || resultCode != RESULT_OK || data == null) return;
+        ClipData clip = data.getClipData();
+        if (clip == null && data.getData() != null) clip = ClipData.newRawUri(null, data.getData());
+        if (clip == null) return;
+        for (int i = 0; i < clip.getItemCount(); i++) {
+            Uri u = clip.getItemAt(i).getUri();
+            if (u == null) continue;
+            try {  // a lasting read permission, so the copy on its own thread still reads
+                getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (RuntimeException e) {  // a provider that does not grant it: the one-off grant reads
+                Log.w(TAG, "no lasting permission for " + u, e);
+            }
+        }
+        FileTransfer.handle(this, new Intent(FileTransfer.ACTION).setClipData(clip));
     }
 
     private void feedback() {

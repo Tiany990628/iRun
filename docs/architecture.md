@@ -102,10 +102,13 @@ benchmarking, and [docs/gpu/README.md](gpu/README.md) for driver workaround deep
   iOS boot. `tools/gen_logo.py` generates the launcher icon vectors and
   `assets/irun-logo.svg`.
 - **IPA installer (`InstallActivity.java`, `Installer.java`, `guest/installer/`).** Sharing
-  or opening an `.ipa` with iRun ("Install in iOS") unpacks the `.app` into an inbox in
+  or opening an `.ipa` with iRun ("Send to iOS") unpacks the `.app` into an inbox in
   the root; the guest daemon `dev.irun.installd` (`guest/installer/irun-installd.m`)
   creates its containers, moves it in, and triggers an app database rebuild so it appears on
   the last Home Screen page. Only unencrypted apps run (App Store downloads are encrypted).
+  Any other shared file goes into a second inbox in the root (`FileTransfer.java`) and the
+  same daemon moves it into the Files app's Downloads folder
+  (`/var/mobile/Library/Downloads`), so it shows in Files &gt; On My iPhone &gt; Downloads.
 
 ## Guest networking
 
@@ -168,7 +171,7 @@ the app's network access:
 | `tools/` | `panel.py` (panel and audio link client), `display-relay.c`, `gen_logo.py`, `gen_mig_names.py`, `gen_trap_names.py` |
 | `guest/audio/` | speaker driver loaded by iOS's audio server (built with the iOS SDK, `arm64e`) |
 | `guest/dns/` | IPv4 DNS bridge daemon (`irun-dns`) for `Network.framework` (`scripts/build-dns.sh`) |
-| `guest/installer/` | IPA installer daemon inside iOS (`scripts/build-installer.sh`) |
+| `guest/installer/` | IPA installer and file delivery daemon inside iOS (`scripts/build-installer.sh`) |
 | `gpu/` | hardware rendering: `gpu-host`, patches to `reims-vgpu` and `metal2vulkan`, Metal bundle compat stubs, device records, tests & perf scripts ([gpu/README.md](../gpu/README.md)) |
 | `app/` | the Android app (`dev.irun.panel`, plain Java + JNI) |
 | `scripts/` | build, run, boot, demo, test, and symbolication scripts; `device.sh` defines `IRUN_TARGET` (`shell` or `app`) |

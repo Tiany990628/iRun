@@ -106,9 +106,10 @@
 
     <string name="notification_channel">韌體下載</string>
     <string name="notification_title">正在下載 iOS 韌體</string>
-    <!-- 安裝分享給 iRun 或用它打開的 IPA 文件（InstallActivity、Installer）。 -->
-    <string name="ipa_target">安裝到 iOS</string>
-    <string name="ipa_not_ipa">不是 IPA 文件：%1$s</string>
+    <!-- 安裝分享給 iRun 或用它打開的 IPA 文件（InstallActivity、Installer），
+         以及把其他分享的文件傳送到 iOS 的檔案（FileTransfer）。 -->
+    <string name="share_target">傳送到 iOS</string>
+    <string name="file_sent">已傳送到 iOS：%1$s</string>
     <string name="ipa_not_zip">%1$s 不是 IPA 文件（不是 ZIP 壓縮包）。</string>
     <string name="ipa_no_payload">%1$s 裡沒有 App（缺少 Payload 文件夾）。</string>
     <string name="ipa_no_ios">請先在 iRun 中完成 iOS 的設定。</string>
@@ -137,6 +138,8 @@
     <string name="settings_feedback_detail">在 GitHub 上提交，自動附上這臺裝置的資訊</string>
     <string name="settings_logs">分享日誌</string>
     <string name="settings_logs_detail">iOS、GPU 和安裝過程的日誌，打包成 ZIP 文件</string>
+    <string name="settings_send_file">傳送檔案到 iOS</string>
+    <string name="settings_send_file_detail">選擇檔案，傳送後會出現在 iOS 的「檔案」裡</string>
     <string name="logs_collecting">正在收集日誌…</string>
     <string name="logs_failed">收集日誌失敗：%1$s</string>
     <string name="settings_about">關於</string>

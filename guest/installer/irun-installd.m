@@ -8,6 +8,12 @@
 // entry of the inbox, oldest first; also when it starts, for what came while iOS was not
 // running. An entry is gone afterwards; an app that cannot be installed is said in an alert.
 //
+// It also delivers files: any other file the Android side shares with iRun goes into a
+// second inbox, /private/var/mobile/Media/iRunFiles/NAME (the same wake), and this daemon
+// moves it into the Files app's Downloads folder (/var/mobile/Library/Downloads), so it
+// shows in Files > On My iPhone > Downloads. A name already there gets " (2)", " (3)",
+// ..., as the Finder does.
+//
 // How an app is installed: iOS 27's LaunchServices registers apps only for installd, and
 // installd checks the signature an app came with (an IPA's own, or none, does not pass).
 // What does: the bundle goes into a bundle container of containermanagerd's, the app gets
@@ -50,6 +56,8 @@ extern SInt32 displayNotice(CFTimeInterval timeout, CFOptionFlags flags, CFURLRe
     __asm__("_CFUserNotificationDisplayNotice");
 
 static NSString* const kInbox = @"/private/var/mobile/Media/iRunInbox";
+static NSString* const kFilesInbox = @"/private/var/mobile/Media/iRunFiles";
+static NSString* const kDownloads = @"/private/var/mobile/Library/Downloads";
 // (Not in /var/run, which the boot makes anew: the app watches the directory.)
 static const char kHomeReady[] = "/private/var/irun/home-ready";
 
@@ -214,6 +222,34 @@ static NSString* installEntry(NSString* entry, NSString** name) {
   return [ws applicationIsInstalled:bundleID] ? nil : @"LaunchServices did not register it.";
 }
 
+// Moves the entry (a file the Android side put in the files inbox) into the Files app's
+// Downloads folder, under its own name: the inbox name starts with the time it was sent
+// (yyyyMMdd-HHmmss-SSS-, 20 characters), which is stripped. Returns why not, or nil when
+// it did. The file is readable by mobile (the daemon runs as root).
+static NSString* deliverEntry(NSString* entry, NSString** name) {
+  NSFileManager* fm = NSFileManager.defaultManager;
+  BOOL isDir = NO;
+  if (![fm fileExistsAtPath:entry isDirectory:&isDir] || isDir)
+    return @"It is a folder, not a file.";
+  NSString* base = entry.lastPathComponent;
+  if (base.length > 20 && [base characterAtIndex:19] == '-') base = [base substringFromIndex:20];
+  *name = base;
+  NSError* err = nil;
+  if (![fm createDirectoryAtPath:kDownloads withIntermediateDirectories:YES
+                      attributes:@{NSFilePosixPermissions: @0755} error:&err])
+    return err.localizedDescription;
+  NSString* stem = base.stringByDeletingPathExtension, *ext = base.pathExtension;
+  NSString* dest = [kDownloads stringByAppendingPathComponent:base];
+  for (NSUInteger n = 2; [fm fileExistsAtPath:dest]; ++n) {
+    NSString* numbered = ext.length ? [NSString stringWithFormat:@"%@ (%lu).%@", stem, (unsigned long)n, ext]
+                                    : [NSString stringWithFormat:@"%@ (%lu)", stem, (unsigned long)n];
+    dest = [kDownloads stringByAppendingPathComponent:numbered];
+  }
+  if (![fm moveItemAtPath:entry toPath:dest error:&err]) return err.localizedDescription;
+  chmod(dest.fileSystemRepresentation, 0644);
+  return nil;
+}
+
 // Installs every whole entry of the inbox, oldest first (names start with the time).
 static void scan(void) {
   NSFileManager* fm = NSFileManager.defaultManager;
@@ -227,6 +263,17 @@ static void scan(void) {
       if (why) alert([NSString stringWithFormat:@"Cannot install “%@”", name], why);
     }
   }
+  // And every whole file of the files inbox, into the Files app's Downloads folder.
+  names = [[fm contentsOfDirectoryAtPath:kFilesInbox error:nil] sortedArrayUsingSelector:@selector(compare:)];
+  for (NSString* n in names) {
+    if ([n hasPrefix:@"."] || [n hasSuffix:@".part"]) continue;
+    @autoreleasepool {
+      NSString* entry = [kFilesInbox stringByAppendingPathComponent:n], *name = n;
+      NSString* why = deliverEntry(entry, &name);
+      [fm removeItemAtPath:entry error:nil];
+      if (why) alert([NSString stringWithFormat:@"Cannot save “%@”", name], why);
+    }
+  }
 }
 
 int main(void) {
@@ -234,6 +281,7 @@ int main(void) {
     watchHome();  // first: SpringBoard may finish while the inbox is scanned
     dlopen("/System/Library/PrivateFrameworks/MobileContainerManager.framework/MobileContainerManager", RTLD_NOW);
     [NSFileManager.defaultManager createDirectoryAtPath:kInbox withIntermediateDirectories:YES attributes:nil error:nil];
+    [NSFileManager.defaultManager createDirectoryAtPath:kFilesInbox withIntermediateDirectories:YES attributes:nil error:nil];
     NSString* wake = [kInbox stringByAppendingPathComponent:@".wake"];
     struct stat st;
     if (lstat(wake.fileSystemRepresentation, &st) != 0 || !S_ISFIFO(st.st_mode)) {
