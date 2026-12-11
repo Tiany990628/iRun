@@ -416,7 +416,7 @@ JNIEXPORT jlong JNICALL Java_dev_irun_panel_DisplayLink_frameCount(JNIEnv* env, 
 // The size of the picture the host's frames carry, as the last one said it, in one read: width
 // in the high half, height in the low, and 0 where none has come. Under hardware rendering no
 // frame reaches PanelView's bitmap, so this is what its layout reads the panel's shape from.
-JNIEXPORT jlong JNICALL Java_dev_idroid_panel_DisplayLink_frameSizeNative(JNIEnv* env, jclass cls) {
+JNIEXPORT jlong JNICALL Java_dev_irun_panel_DisplayLink_frameSizeNative(JNIEnv* env, jclass cls) {
   (void)env;
   (void)cls;
   pthread_mutex_lock(&g_lock);
