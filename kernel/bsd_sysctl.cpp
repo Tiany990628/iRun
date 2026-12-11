@@ -305,13 +305,14 @@ Sys kern_proc_pid(int32_t pid, uint64_t oldp, uint64_t oldlenp) {
 // NET_RT_IFLIST / NET_RT_IFLIST2 (CTL_NET, PF_ROUTE, 0, 3/6): the interface
 // list getifaddrs() and if_nameindex() read. Layouts follow Darwin's public
 // net/route.h and net/if.h as used by the Darwin 27.2 guest: if_msghdr is
-// 104 bytes (if_data at 16, with its timeval), if_msghdr2 is 160
-// (if_data64 at 32; if_data64 has no timeval, unlike if_data), RTM_IFINFO
-// 14, RTM_IFINFO2 18, RTM_VERSION 5. The sizes are what the iPhoneOS 27.2
-// SDK's net/if.h says (sizeof struct if_msghdr2 is 160 there), and the
-// guest test asserts them. Each record is its header followed by the
-// sockaddrs its ifm_addrs names, in RTAX order (netmask, link, address,
-// broadcast); every piece is a multiple of 4 bytes, so no padding is needed.
+// 112 bytes (if_data at 16, 96 bytes), if_msghdr2 is 160 (if_data64 at 32,
+// 128 bytes; if_data64 has no timeval, unlike if_data), RTM_IFINFO 14,
+// RTM_IFINFO2 18, RTM_VERSION 5. The sizes are what the iPhoneOS 27.2 SDK's
+// net/if.h says (sizeof struct if_msghdr2 is 160, struct if_msghdr 112
+// there), and the guest test asserts them, with the field offsets. Each
+// record is its header followed by the sockaddrs its ifm_addrs names, in
+// RTAX order (netmask, link, address, broadcast); every piece is a
+// multiple of 4 bytes, so no padding is needed.
 void put_sin(uint8_t* dst, uint32_t addr) {
   memset(dst, 0, 16);
   dst[0] = 16;  // sin_len
@@ -351,7 +352,7 @@ Sys rt_iflist(bool v2, int only_index, uint64_t oldp, uint64_t oldlenp, uint64_t
     uint32_t addrs = 0x10;  // RTA_IFP
     if (f.has_addr) addrs |= 0x20 | 0x4;  // RTA_IFA | RTA_NETMASK
     if (f.has_addr && f.index != 1) addrs |= 0x80;  // RTA_BRD, not loopback
-    const size_t hdr_len = v2 ? 160 : 104;
+    const size_t hdr_len = v2 ? 160 : 112;
     size_t rec = hdr_len + 20;  // header + sockaddr_dl
     if (f.has_addr) rec += 16 + 16 + (f.index != 1 ? 16 : 0);
     uint8_t hdr[160] = {};

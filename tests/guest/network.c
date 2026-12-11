@@ -8,6 +8,7 @@
 #include <net/if.h>
 #include <net/if_dl.h>
 #include <poll.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,11 +25,19 @@ enum { ip_out_if = 0x25e0 };  // Darwin private IP_OUT_IF
 // <net/route.h> is not in the iOS SDK: the two route-sysctl numbers this
 // test needs, from Darwin's public net/route.h (ABI constants). struct
 // if_msghdr2 comes from the SDK's <net/if.h> instead.
-// The sizes below are what the kernel must emit: if_msghdr2 is 160 bytes
-// (if_data64 at 32), if_msghdr 104 (if_data at 16).
+// The sizes and offsets below are what the kernel must emit: if_msghdr2 is
+// 160 bytes (if_data64 at 32), if_msghdr 112 (if_data at 16).
 enum { net_rt_iflist2 = 6, rtm_ifinfo2 = 18 };
 _Static_assert(sizeof(struct if_msghdr2) == 160, "if_msghdr2 layout");
-_Static_assert(sizeof(struct if_msghdr) == 104, "if_msghdr layout");
+_Static_assert(sizeof(struct if_msghdr) == 112, "if_msghdr layout");
+_Static_assert(sizeof(struct if_data64) == 128, "if_data64 layout");
+_Static_assert(sizeof(struct if_data) == 96, "if_data layout");
+_Static_assert(offsetof(struct if_data64, ifi_addrlen) == 3, "if_data64 addrlen");
+_Static_assert(offsetof(struct if_data64, ifi_hdrlen) == 4, "if_data64 hdrlen");
+_Static_assert(offsetof(struct if_data64, ifi_mtu) == 8, "if_data64 mtu");
+_Static_assert(offsetof(struct if_data, ifi_addrlen) == 3, "if_data addrlen");
+_Static_assert(offsetof(struct if_data, ifi_hdrlen) == 4, "if_data hdrlen");
+_Static_assert(offsetof(struct if_data, ifi_mtu) == 8, "if_data mtu");
 
 static int datagram(struct sockaddr* addr);
 static int sockopts_and_close_reuse(void);
