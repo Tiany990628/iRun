@@ -26,13 +26,6 @@ final class HomeReady {
         new File(dir(c), NAME).delete();
     }
 
-    /** Has the Home Screen of the system that runs been up for `ms`? */
-    static boolean isSince(Context c, long ms) {
-        long at = new File(dir(c), NAME).lastModified();  // 0: there is none
-        long age = System.currentTimeMillis() - at;
-        return at != 0 && (age >= ms || age < 0);  // (negative: the clock was set back)
-    }
-
     private final File dir;
     private final PanelView panel;
     private FileObserver observer;

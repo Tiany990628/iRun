@@ -223,14 +223,17 @@ uint64_t mach(Ctx& c, int n, const uint64_t* a) {
     }
 
     case M_mach_timebase_info_trap: {
-      uint32_t tb[2] = {commpage::kTimebaseNumer, commpage::kTimebaseDenom};
+      uint32_t tb[2] = {static_cast<uint32_t>(commpage::g_timebase_numer),
+                        static_cast<uint32_t>(commpage::g_timebase_denom)};
       memcpy(reinterpret_cast<void*>(a[0]), tb, 8);
       return KERN_SUCCESS;
     }
     case M_mach_wait_until_trap: {
-      const uint64_t now = commpage::absolute_time();
+      uint64_t now;
+      asm volatile("isb; mrs %0, cntvct_el0" : "=r"(now));
+      now += get<uint64_t>(vm::kCommpage + 0x88);
       if (a[0] > now) {
-        uint64_t ns = (a[0] - now) * commpage::kTimebaseNumer / commpage::kTimebaseDenom;
+        uint64_t ns = (a[0] - now) * commpage::g_timebase_numer / commpage::g_timebase_denom;
         struct timespec ts = {static_cast<time_t>(ns / 1000000000), static_cast<long>(ns % 1000000000)};
         nanosleep(&ts, nullptr);
       }
