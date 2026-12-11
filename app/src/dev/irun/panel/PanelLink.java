@@ -25,6 +25,8 @@ final class PanelLink {
     private static final int NO_PICTURES = 0x504E4449;  // 'IDNP'
 
     static final int DOWN = 0, MOVE = 1, UP = 2, CANCEL = 3;
+    /** HID usage pages: the phone's buttons (consumer) and a physical keyboard. */
+    static final int USAGE_PAGE_CONSUMER = 0x0C, USAGE_PAGE_KEYBOARD = 0x07;
     /** HID consumer page usages of the phone's buttons. */
     static final int USAGE_POWER = 0x30, USAGE_VOLUME_UP = 0xE9, USAGE_VOLUME_DOWN = 0xEA;
 
@@ -78,7 +80,12 @@ final class PanelLink {
     }
 
     void key(int usage, boolean down) {
-        send(packet(KEY).putInt(0x0C).putInt(usage).putInt(down ? 1 : 0).putInt(0));
+        key(USAGE_PAGE_CONSUMER, usage, down);
+    }
+
+    /** A key of a usage page (consumer: the phone's buttons; keyboard: a physical one). */
+    void key(int page, int usage, boolean down) {
+        send(packet(KEY).putInt(page).putInt(usage).putInt(down ? 1 : 0).putInt(0));
     }
 
     private static ByteBuffer packet(int magic) {

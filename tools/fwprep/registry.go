@@ -378,7 +378,11 @@ func buildRegistry(dt *dtNode) *regNode {
 	// the sensor is AppleMultitouchSPI, whose frames a user-space plug-in turns into events
 	// with firmware and calibration that are not here; a touch screen that reports
 	// finished digitizer events is what the host's touches amount to. Buttons: the side
-	// and volume buttons, keys of the consumer page.
+	// and volume buttons, keys of the consumer page. Keyboard: a physical keyboard, keys
+	// of the keyboard page (usage 0x06, the Keyboard usage) — an external keyboard, not
+	// built in, so the software keyboard stays available when none is attached. The
+	// host's keys arrive over the panel link and ikernel queues them on the service of
+	// their usage page (kernel/iokit.cpp).
 	hidChain := append([]string{"IOHIDEventDriver", "IOHIDEventService"}, base...)
 	hid := func(name, product string, page, usage uint64, extra vDict) *regNode {
 		props := vDict{{"IOClass", vStr("IOHIDEventDriver")}, {"IOProviderClass", vStr("IOHIDInterface")},
@@ -396,6 +400,7 @@ func buildRegistry(dt *dtNode) *regNode {
 	}
 	services = append(services, hid("touchscreen", "Touchscreen", 0x0D, 0x04, vDict{{"DisplayIntegrated", vBool(true)}}))
 	services = append(services, hid("buttons", "Buttons", 0x0C, 0x01, nil))
+	services = append(services, hid("keyboard", "Keyboard", 0x07, 0x06, vDict{{"Built-In", vBool(false)}}))
 
 	services = append(services, batteryService(id))
 
@@ -584,7 +589,7 @@ func makeRegistry(devicetree, out string) error {
 
 // Bump whenever what buildRegistry makes changes: a root made before is made again at its
 // next boot (refreshRegistry).
-const registryVersion = "3\n"
+const registryVersion = "4\n"
 
 // Where a root keeps its registry, the stamp of the version that made it, and the device
 // tree it was made from.

@@ -128,8 +128,9 @@ the app's network access:
 
 - **Panel link (`kernel/hostlink.h`).** A TCP socket on `127.0.0.1:27042` served by the
   guest process owning the framebuffer (`backboardd`). Frames (when the picture changes, at
-  most 30 FPS on the CPU path) and panel power state go out; touches and button events come
-  in. Serves multiple clients simultaneously (both the Android app and `tools/panel.py`).
+  most 30 FPS on the CPU path) and panel power state go out; touches, button events, and
+  physical-keyboard keys come in. Serves multiple clients simultaneously (both the Android
+  app and `tools/panel.py`).
 - **Audio link.** A second TCP socket on `127.0.0.1:27043`. The driver in iOS's audio server
   (`guest/audio/irun_audio.c`: an `AudioServerPlugIn` exposing one device named
   `Speaker`, matching the firmware's built-in speaker routing) writes each mixed cycle to

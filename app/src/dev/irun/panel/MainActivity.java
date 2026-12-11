@@ -157,15 +157,94 @@ public final class MainActivity extends Activity {
             if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled()) backWithoutGesture();
             return true;
         }
-        int usage;
+        // The phone's buttons (consumer page) and a physical keyboard (keyboard page):
+        // anything else is the system's or a view's.
+        int page, usage;
         switch (e.getKeyCode()) {
-            case KeyEvent.KEYCODE_VOLUME_UP: usage = PanelLink.USAGE_VOLUME_UP; break;
-            case KeyEvent.KEYCODE_VOLUME_DOWN: usage = PanelLink.USAGE_VOLUME_DOWN; break;
-            default: return super.dispatchKeyEvent(e);
+            case KeyEvent.KEYCODE_VOLUME_UP:
+                page = PanelLink.USAGE_PAGE_CONSUMER;
+                usage = PanelLink.USAGE_VOLUME_UP;
+                break;
+            case KeyEvent.KEYCODE_VOLUME_DOWN:
+                page = PanelLink.USAGE_PAGE_CONSUMER;
+                usage = PanelLink.USAGE_VOLUME_DOWN;
+                break;
+            default:
+                usage = keyboardUsage(e.getKeyCode());
+                if (usage == 0) return super.dispatchKeyEvent(e);
+                page = PanelLink.USAGE_PAGE_KEYBOARD;
         }
         if (e.getRepeatCount() == 0 && (e.getAction() == KeyEvent.ACTION_DOWN || e.getAction() == KeyEvent.ACTION_UP))
-            link.key(usage, e.getAction() == KeyEvent.ACTION_DOWN);
+            link.key(page, usage, e.getAction() == KeyEvent.ACTION_DOWN);
         return true;
+    }
+
+    /**
+     * A physical keyboard's key, as a HID keyboard-page usage (0x07, the USB HID Usage
+     * Tables' Keyboard/Keypad page), or 0 if it has none. iOS applies its own layout to
+     * the usage, so this maps the physical key, not the character: '@' is Shift+2, not a
+     * usage of its own. Held keys send only the first down and the up; iOS repeats a held
+     * key itself.
+     */
+    private static int keyboardUsage(int keyCode) {
+        if (keyCode >= KeyEvent.KEYCODE_A && keyCode <= KeyEvent.KEYCODE_Z)
+            return 0x04 + (keyCode - KeyEvent.KEYCODE_A);
+        if (keyCode >= KeyEvent.KEYCODE_1 && keyCode <= KeyEvent.KEYCODE_9)
+            return 0x1E + (keyCode - KeyEvent.KEYCODE_1);
+        if (keyCode == KeyEvent.KEYCODE_0) return 0x27;
+        if (keyCode >= KeyEvent.KEYCODE_F1 && keyCode <= KeyEvent.KEYCODE_F12)
+            return 0x3A + (keyCode - KeyEvent.KEYCODE_F1);
+        if (keyCode >= KeyEvent.KEYCODE_NUMPAD_1 && keyCode <= KeyEvent.KEYCODE_NUMPAD_9)
+            return 0x59 + (keyCode - KeyEvent.KEYCODE_NUMPAD_1);
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_ENTER: return 0x28;
+            case KeyEvent.KEYCODE_ESCAPE: return 0x29;
+            case KeyEvent.KEYCODE_DEL: return 0x2A;
+            case KeyEvent.KEYCODE_TAB: return 0x2B;
+            case KeyEvent.KEYCODE_SPACE: return 0x2C;
+            case KeyEvent.KEYCODE_MINUS: return 0x2D;
+            case KeyEvent.KEYCODE_EQUALS: return 0x2E;
+            case KeyEvent.KEYCODE_LEFT_BRACKET: return 0x2F;
+            case KeyEvent.KEYCODE_RIGHT_BRACKET: return 0x30;
+            case KeyEvent.KEYCODE_BACKSLASH: return 0x31;
+            case KeyEvent.KEYCODE_SEMICOLON: return 0x33;
+            case KeyEvent.KEYCODE_APOSTROPHE: return 0x34;
+            case KeyEvent.KEYCODE_GRAVE: return 0x35;
+            case KeyEvent.KEYCODE_COMMA: return 0x36;
+            case KeyEvent.KEYCODE_PERIOD: return 0x37;
+            case KeyEvent.KEYCODE_SLASH: return 0x38;
+            case KeyEvent.KEYCODE_CAPS_LOCK: return 0x39;
+            case KeyEvent.KEYCODE_SYSRQ: return 0x46;
+            case KeyEvent.KEYCODE_SCROLL_LOCK: return 0x47;
+            case KeyEvent.KEYCODE_BREAK: return 0x48;
+            case KeyEvent.KEYCODE_INSERT: return 0x49;
+            case KeyEvent.KEYCODE_MOVE_HOME: return 0x4A;
+            case KeyEvent.KEYCODE_PAGE_UP: return 0x4B;
+            case KeyEvent.KEYCODE_FORWARD_DEL: return 0x4C;
+            case KeyEvent.KEYCODE_MOVE_END: return 0x4D;
+            case KeyEvent.KEYCODE_PAGE_DOWN: return 0x4E;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: return 0x4F;
+            case KeyEvent.KEYCODE_DPAD_LEFT: return 0x50;
+            case KeyEvent.KEYCODE_DPAD_DOWN: return 0x51;
+            case KeyEvent.KEYCODE_DPAD_UP: return 0x52;
+            case KeyEvent.KEYCODE_NUM_LOCK: return 0x53;
+            case KeyEvent.KEYCODE_NUMPAD_0: return 0x62;
+            case KeyEvent.KEYCODE_NUMPAD_DOT: return 0x63;
+            case KeyEvent.KEYCODE_NUMPAD_DIVIDE: return 0x54;
+            case KeyEvent.KEYCODE_NUMPAD_MULTIPLY: return 0x55;
+            case KeyEvent.KEYCODE_NUMPAD_SUBTRACT: return 0x56;
+            case KeyEvent.KEYCODE_NUMPAD_ADD: return 0x57;
+            case KeyEvent.KEYCODE_NUMPAD_ENTER: return 0x58;
+            case KeyEvent.KEYCODE_SHIFT_LEFT: return 0xE1;
+            case KeyEvent.KEYCODE_SHIFT_RIGHT: return 0xE5;
+            case KeyEvent.KEYCODE_CTRL_LEFT: return 0xE0;
+            case KeyEvent.KEYCODE_CTRL_RIGHT: return 0xE4;
+            case KeyEvent.KEYCODE_ALT_LEFT: return 0xE2;
+            case KeyEvent.KEYCODE_ALT_RIGHT: return 0xE6;
+            case KeyEvent.KEYCODE_META_LEFT: return 0xE3;
+            case KeyEvent.KEYCODE_META_RIGHT: return 0xE7;
+            default: return 0;
+        }
     }
 
     /** Draws into the display cutout so the iOS status bar renders edge-to-edge. */

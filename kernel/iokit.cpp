@@ -1167,7 +1167,7 @@ constexpr uint32_t kHidQueueBytes = 0x10000;                // the whole mapping
 // IODataQueueMemory: u32 queueSize, u32 head, u32 tail, entries (u32 size, data). After
 // the queue an IODataQueueAppendix (u32 version, mach_msg_header_t) the client ignores.
 constexpr uint32_t kHidQueueSize = kHidQueueBytes - 12 - 28;
-constexpr uint32_t kUsagePageConsumer = 0x0C, kUsagePageDigitizer = 0x0D;
+constexpr uint32_t kUsagePageConsumer = 0x0C, kUsagePageDigitizer = 0x0D, kUsagePageKeyboard = 0x07;
 
 struct HidService {
   int node = -1;
@@ -1427,7 +1427,12 @@ void input_from_host(const hostlink::Input& in) {
     } else if (f.source != in.source) return;
     touch_from_host(*d, in.a, in.b, in.x, in.y, in.time_ns);
   } else if (in.kind == hostlink::Input::kKey) {
-    if (HidService* d = hid_service_for_page(kUsagePageConsumer)) key_from_host(*d, in.a >> 16, in.a & 0xffff, in.b != 0);
+    // A key goes to the service of its usage page: the consumer page (the side and
+    // volume buttons) or the keyboard page (a physical keyboard). Any other page has
+    // no key service and is dropped, rather than landing on the digitizer's queue.
+    uint32_t page = in.a >> 16;
+    if (page != kUsagePageConsumer && page != kUsagePageKeyboard) return;
+    if (HidService* d = hid_service_for_page(page)) key_from_host(*d, page, in.a & 0xffff, in.b != 0);
   }
 }
 
