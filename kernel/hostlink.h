@@ -40,7 +40,11 @@
 // 16-bit, the one format the guest's driver takes), then interleaved PCM as it is
 // captured. The guest reads it from /dev/irun-audio-in: samples the guest has not read
 // yet are dropped, never queued, so a client that sends while nothing records loses
-// them, and the guest hears silence where none arrived.
+// them, and the guest hears silence where none arrived. The driver also writes the
+// recording demand on the device (8 bytes, u32 'IDAR' then 1/0, when its input stream
+// starts and stops); ikernel forwards it to the client, which captures only while iOS
+// records, and a client hears the demand as it stands when it connects — so the Android
+// microphone indicator is on only while something in iOS records.
 //
 // The battery's fuel gauge uses a Unix socket in the Android app's private directory.
 // The host's battery (Android's BatteryManager) is the phone's. The client writes one 40-byte

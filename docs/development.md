@@ -122,8 +122,11 @@ tools/panel.py listen out.wav 10
 ```
 
 **Audio-in link (port `27044`):** the microphone the other way — the app sends what
-this device's microphone hears (48 kHz mono 16-bit) into `/dev/irun-audio-in`. From a
-computer, a WAV file can stand in for the microphone:
+this device's microphone hears (48 kHz mono 16-bit) into `/dev/irun-audio-in`. The host
+answers a client's header with the recording demand as it stands (8 bytes, `IDAR` then
+1/0) and on every change after, and the app captures only while iOS records. From a
+computer, a WAV file can stand in for the microphone (it sends samples and ignores the
+reply):
 
 ```sh
 adb forward tcp:27044 tcp:27044

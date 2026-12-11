@@ -142,7 +142,11 @@ the app's network access:
   and the driver reads it from `/dev/irun-audio-in` as the device's input stream, so
   Voice Memos, voice notes, dictation, and Siri hear the microphone. Where nothing has
   arrived the cycle is silence, and samples the guest has not read are dropped, never
-  queued.
+  queued. The driver also writes the recording demand on the device (8 bytes, `IDAR`
+  then 1/0, when its input stream starts and stops); ikernel forwards it to the client,
+  which captures only while iOS records — so the Android microphone indicator is on
+  only while something in iOS records — and a client hears the demand as it stands when
+  it connects.
 
 ## Repository layout
 

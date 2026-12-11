@@ -349,6 +349,7 @@ void* battery_main(void*) {
 // ---- the speaker ----
 
 constexpr uint32_t kAudioMagic = 0x55414449;  // 'IDAU'
+constexpr uint32_t kMicDemandMagic = 0x52414449;  // 'IDAR'
 
 // What the guest's driver writes to `in` (one record per write), out to the socket's
 // client. Ends when the guest has closed the device.
@@ -477,6 +478,11 @@ void* audio_in_main(void* arg) {
   bool client_has_format = false;
   uint8_t header[16];
   size_t header_have = 0;
+  // The guest's recording demand, from its driver on the device: 'IDAR' then 1/0, 8 bytes.
+  // The client hears it too, so it only captures while iOS records.
+  bool mic_demand = false;
+  uint8_t ctl[8];
+  size_t ctl_have = 0;
   std::vector<uint8_t> record(1 << 16);
   auto drop_client = [&] {
     if (client >= 0) close(client);
@@ -493,12 +499,32 @@ void* audio_in_main(void* arg) {
       break;
     }
     if (fds[0].revents & (POLLIN | POLLHUP | POLLERR)) {
-      // The guest never writes to the microphone: a readable end means it closed.
-      uint8_t byte;
-      ssize_t r = recv(out, &byte, 1, MSG_DONTWAIT);
+      // The guest's demand for the microphone, 8 bytes ('IDAR' then 1/0), on this end of
+      // the device: a readable end with nothing to read means it closed.
+      ssize_t r = recv(out, ctl + ctl_have, sizeof ctl - ctl_have, MSG_DONTWAIT);
       if (r == 0) break;
-      if (r < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) break;
-      // r > 0: a write from the guest, which there should not be; dropped.
+      if (r > 0) {
+        ctl_have += static_cast<size_t>(r);
+        if (ctl_have == sizeof ctl) {
+          uint32_t m[2] = {};
+          memcpy(m, ctl, sizeof m);
+          ctl_have = 0;
+          if (m[0] != kMicDemandMagic || (m[1] != 0 && m[1] != 1)) {
+            logf("ikernel: audio-in link: unexpected guest record (%#x, %u)", m[0], m[1]);
+          } else if ((m[1] != 0) != mic_demand) {
+            mic_demand = m[1] != 0;
+            logf("ikernel: microphone: recording %s", mic_demand ? "started" : "stopped");
+            // To the client, so it captures only while iOS records. A send that fails
+            // (the client is gone) is fine: a client hears the demand when it connects.
+            if (client >= 0) {
+              ssize_t w = send(client, ctl, sizeof ctl, MSG_NOSIGNAL);
+              (void)w;
+            }
+          }
+        }
+      } else if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) {
+        break;
+      }
     }
     if (fds[1].revents & POLLIN) {
       int fd = accept4(ls, nullptr, nullptr, SOCK_CLOEXEC);
@@ -526,6 +552,11 @@ void* audio_in_main(void* arg) {
             } else {
               client_has_format = true;
               logf("ikernel: microphone: %u Hz, %u channel, %u bits", f[1], f[2], f[3]);
+              // The demand as it stands, so a client that connects while iOS records
+              // starts capturing at once instead of waiting for the next change.
+              uint32_t d[2] = {kMicDemandMagic, mic_demand ? 1u : 0u};
+              ssize_t w = send(client, d, sizeof d, MSG_NOSIGNAL);
+              (void)w;
             }
           }
         } else if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) {

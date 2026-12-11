@@ -16,6 +16,7 @@
 #include <CoreAudio/AudioServerPlugIn.h>
 #include <CoreFoundation/CFPlugInCOM.h>
 #include <CoreFoundation/CoreFoundation.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <mach/mach_time.h>
 #include <os/log.h>
@@ -45,6 +46,17 @@ static UInt64 gPeriods;            // guarded by gLock: time stamps given so far
 static Float64 gHostTicksPerFrame;
 static int gSpeaker = -1;          // /dev/irun-audio
 static int gMic = -1;              // /dev/irun-audio-in
+// The microphone's demand: the input stream is running, so the host should capture.
+// The HAL gives no start/stop for one stream (StartIO/StopIO are per device, output
+// included), so the driver watches its ReadInput cycles: one arriving means recording
+// started, none for half a second means it stopped. The host is told on /dev/irun-audio-in
+// itself, 8 bytes little-endian ('IDAR', 1/0), so the Android app only captures while
+// iOS records and its microphone indicator is on only then.
+static bool gMicWanted;            // guarded by gLock: a ReadInput cycle arrived lately
+static bool gMicSignaled;          // guarded by gLock: the demand last sent to the host
+static UInt64 gMicLastInput;       // guarded by gLock: host time of the last ReadInput
+static UInt64 gMicLastSent;        // guarded by gLock: host time the demand was last sent
+static UInt64 gMicIdleTicks;       // half a second, in host ticks
 
 static const AudioStreamBasicDescription kFormat = {
     .mSampleRate = kSampleRate,
@@ -322,6 +334,53 @@ static OSStatus SetPropertyData(AudioServerPlugInDriverRef driver, AudioObjectID
   }
 }
 
+// The recording demand, to the host on /dev/irun-audio-in: 8 bytes, 'IDAR' then 1 or 0.
+// The device is a stream socketpair, so a write here arrives at ikernel's audio-in thread
+// and never mixes with the samples, which flow the other way. False if it did not all go
+// (the host is not reading); the watchdog tries again.
+static bool send_mic_demand(bool recording) {
+  if (gMic < 0) return false;
+  const UInt32 record[2] = {0x52414449 /* 'IDAR' */, recording ? 1 : 0};
+  const uint8_t* p = (const uint8_t*)record;
+  size_t left = sizeof record;
+  while (left > 0) {
+    ssize_t r = write(gMic, p, left);
+    if (r > 0) {
+      p += r;
+      left -= (size_t)r;
+    } else if (r < 0 && errno == EINTR) {
+      continue;
+    } else {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Watches the microphone's demand: a ReadInput cycle that has not come for half a second
+// means recording stopped (the HAL gives no per-stream stop, and StopIO only fires when
+// every stream stops, output included). While recording, the demand is sent again every
+// two seconds, so a lost record does not leave the microphone off.
+static void* mic_watchdog(void* arg) {
+  (void)arg;
+  for (;;) {
+    usleep(100 * 1000);
+    pthread_mutex_lock(&gLock);
+    UInt64 now = mach_absolute_time();
+    if (gMicWanted && now - gMicLastInput > gMicIdleTicks) gMicWanted = false;
+    if (gMicWanted != gMicSignaled) {
+      if (send_mic_demand(gMicWanted)) {
+        gMicSignaled = gMicWanted;
+        gMicLastSent = now;
+      }
+    } else if (gMicWanted && now - gMicLastSent > 4 * gMicIdleTicks) {
+      if (send_mic_demand(true)) gMicLastSent = now;
+    }
+    pthread_mutex_unlock(&gLock);
+  }
+  return NULL;
+}
+
 // ---- the driver ----
 
 static HRESULT QueryInterface(void* driver, REFIID iid, LPVOID* outInterface);
@@ -349,9 +408,14 @@ static OSStatus Initialize(AudioServerPlugInDriverRef driver, AudioServerPlugInH
   os_log(gLog, "device '%{public}@', %.0f Hz, %d channels, 16-bit: %{public}s", kDeviceUID, kSampleRate, kChannels,
          gSpeaker >= 0 ? "ready" : "no /dev/irun-audio, the sound goes nowhere");
   // The microphone: read, never waiting — a cycle with nothing arrived is silence.
-  gMic = open("/dev/irun-audio-in", O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+  // Read/write: the driver also writes the recording demand on the same device (the
+  // signal's 8 bytes go the other way from the samples; see send_mic_demand).
+  gMic = open("/dev/irun-audio-in", O_RDWR | O_NONBLOCK | O_CLOEXEC);
   os_log(gLog, "microphone, %.0f Hz, %d channel, 16-bit: %{public}s", kSampleRate, kChannelsIn,
          gMic >= 0 ? "ready" : "no /dev/irun-audio-in, the microphone hears silence");
+  gMicIdleTicks = (UInt64)(0.5 * kSampleRate * gHostTicksPerFrame);
+  pthread_t watchdog;
+  if (pthread_create(&watchdog, NULL, mic_watchdog, NULL) == 0) pthread_detach(watchdog);
   return kAudioHardwareNoError;
 }
 
@@ -397,6 +461,10 @@ static OSStatus StopIO(AudioServerPlugInDriverRef driver, AudioObjectID device, 
   pthread_mutex_lock(&gLock);
   if (gIOClients) --gIOClients;
   UInt32 n = gIOClients;
+  if (n == 0 && gMicWanted) {  // every stream stopped, so the microphone did too
+    gMicWanted = false;
+    if (send_mic_demand(false)) gMicSignaled = false;
+  }
   pthread_mutex_unlock(&gLock);
   os_log(gLog, "IO stopped (client %u, %u running)", client, n);
   return kAudioHardwareNoError;
@@ -434,6 +502,18 @@ static OSStatus DoIOOperation(AudioServerPlugInDriverRef driver, AudioObjectID d
                               UInt32 client, UInt32 operation, UInt32 frames, const AudioServerPlugInIOCycleInfo* cycle,
                               void* mainBuffer, void* secondaryBuffer) {
   if (operation == kAudioServerPlugInIOOperationReadInput && stream == kObjStreamIn) {
+    // Recording started (or still going): the host should capture. The HAL gives no
+    // per-stream start, so a cycle arriving is the signal.
+    pthread_mutex_lock(&gLock);
+    gMicLastInput = mach_absolute_time();
+    if (!gMicWanted) {
+      gMicWanted = true;
+      if (send_mic_demand(true)) {
+        gMicSignaled = true;
+        gMicLastSent = gMicLastInput;
+      }
+    }
+    pthread_mutex_unlock(&gLock);
     // The microphone, in the stream's format. What has not arrived is silence: this
     // thread does not wait.
     uint8_t* dst = mainBuffer;
