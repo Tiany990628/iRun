@@ -14,8 +14,14 @@ IRUN_TARGET=shell
 export IRUN_TARGET
 . scripts/device.sh
 CACHE=$D/root/System/Library/xpc/launchd.plist
-T=$(mktemp -d)
 dkill
+# Refresh the launchd cache to the current prune version before backing it up so scripts/boot.sh
+# does not re-prune launchd.plist from .orig (dropping the tone job) and the exit trap restores a
+# cache matching the current prune stamp.
+adb push -q build/android/irun-kernel $D/irun-kernel >/dev/null
+scripts/install-dns.sh
+scripts/prepare-data.sh >/dev/null
+T=$(mktemp -d)
 adb pull -q $CACHE "$T/was.plist" >/dev/null
 python3 - "$T" <<'EOF'
 import plistlib, shutil, sys
