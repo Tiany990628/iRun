@@ -183,7 +183,7 @@ static NSString* installEntry(NSString* entry, NSString** name) {
   chmod(app.fileSystemRepresentation, 0755);
   NSArray<NSString*>* rels = [[fm enumeratorAtPath:app] allObjects];
   dispatch_apply(rels.count, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^(size_t i) {
-    chmod([[app stringByAppendingPathComponent:rels[i]] fileSystemRepresentation, 0755);
+    chmod([app stringByAppendingPathComponent:rels[i]].fileSystemRepresentation, 0755);
   });
 
   NSError* err = nil;
