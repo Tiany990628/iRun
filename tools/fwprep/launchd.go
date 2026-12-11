@@ -15,7 +15,7 @@ import (
 // Bump whenever launchdDisabledLabels, launchdDisabledAppExtensions, or
 // launchdCoreKeepLabels changes so existing roots automatically re-prune from
 // launchd.plist.orig on the next `fwprep data`.
-const launchdPruneVersion = "p1-2-v6\n"
+const launchdPruneVersion = "p1-2-v8\n"
 
 // Daemons disabled in /private/var/db/com.apple.xpc.launchd/disabled.plist and removed
 // from /System/Library/xpc/launchd.plist. Covers hardware drivers absent on Android,
@@ -47,6 +47,12 @@ var launchdDisabledLabels = []string{
 	"com.apple.nanotimekitcompaniond",
 	"com.apple.watchpresenced",
 	"com.apple.visioncompaniond",
+
+	// Hearing accessibility (Live Listen, hearing modes of AirPods and hearing devices): heard
+	// talks to audioaccessoryd's com.apple.HearingModeService (cloudpaird, pruned below, which
+	// without Bluetooth spins itself), reconnecting without pause while it is missing, and holds
+	// launchd and itself busy and the interface stalled.
+	"com.apple.accessibility.heard",
 
 	// Hardware / firmware / accessory / UWB / NFC / camera ISP updaters absent on Android.
 	"com.apple.iomfb_bics_daemon",
@@ -81,7 +87,6 @@ var launchdDisabledLabels = []string{
 	"com.apple.OTACrashCopier",
 	"com.apple.mobile.softwareupdated",
 	"com.apple.DumpBasebandCrash",
-	"com.apple.mobile.lockdown",
 	"com.apple.terminusd",
 
 	// Pure telemetry, analytics, and diagnostic uploaders.
@@ -182,8 +187,7 @@ var launchdDisabledLabels = []string{
 	"com.apple.seserviced",
 	"com.apple.frauddefensed",
 
-	// Location / Routine / Find My / Maps Push / Health.
-	"com.apple.locationd",
+	// Routine / Find My / Maps Push / Health.
 	"com.apple.routined",
 	"com.apple.Maps.mapspushd",
 	"com.apple.findmy.findmylocated",
@@ -263,7 +267,15 @@ var launchdDisabledLabels = []string{
 //	for as long as iOS runs.
 //	com.apple.chronod: WidgetKit's timelines. Without it no widget has an entry to draw, and
 //	the Home Screen's and Today View's widgets stay blank (the GPU is not the cause: SwiftUI's
-//	RenderBox draws them on the CPU, RB_DISABLE_GPU=1). Started on demand only (no RunAtLoad).
+//	RenderBox draws them on the CPU, RB_DISABLE_GPU=1). It keeps its eager RunAtLoad: see
+//	launchdEagerLabels.
+//	com.apple.locationd: CoreMotion's daemon. It serves apps' device motion (from the
+//	device motion HID service) and tells backboardd's orientation manager which way up the
+//	phone is held (from the device orientation one): without it the screen never turns with
+//	the phone and the Level does not move.
+//	com.apple.mobile.lockdown: lockdownd keeps the device's name (DeviceName in its
+//	data_ark.plist); Settings' About > Name sets it over /var/run/lockdown.sock, the local
+//	socket launchd makes for it, and without it a new name is not kept.
 var launchdReenabledLabels = []string{
 	"com.apple.videocodecd",
 	"com.apple.nanoregistryd",
@@ -271,6 +283,8 @@ var launchdReenabledLabels = []string{
 	"com.apple.dasd",
 	"com.apple.assistantd",
 	"com.apple.chronod",
+	"com.apple.locationd",
+	"com.apple.mobile.lockdown",
 }
 
 // Poster (wallpaper) AppExtensions removed from launchd.plist's AppExtensions table. None:
@@ -280,6 +294,21 @@ var launchdReenabledLabels = []string{
 // costs some boot time where PosterBoard starts them. The auto-removable proxy apps stay aside
 // (data.go).
 var launchdDisabledAppExtensions = []string{}
+
+// Daemons that keep their eager RunAtLoad through the prune. A client that asks for a Mach
+// service launchd only starts on demand gets an answer only if launchd can start it then;
+// the ones here are asked for before anything else is running that could.
+//
+//	com.apple.chronod: CHSIntentReference, which every Control widget builds while SpringBoard
+//	asks for its first entry (WidgetKit/ControlAction.swift:58). With chronod on demand, the
+//	initializer returns nil with no error to carry - "Can't create CHSIntentReference from
+//	StartTimerControlIntent: nilError" - and the widget traps at the same pc as the others:
+//	CalculatorWidget, BarcodeScannerWidgetExtension, WorldClockWidget and
+//	LauncherControlExtension, three rounds of four, and the Home Screen never gets an entry
+//	(issue #342, a Xiaomi 15 and a Galaxy S23 Ultra with the same twelve traps).
+var launchdEagerLabels = map[string]bool{
+	"com.apple.chronod": true,
+}
 
 // Core system daemons whose launchd.plist definitions stay completely untouched (eager
 // RunAtLoad/KeepAlive/LaunchEvents preserved). Includes hardware-adjacent daemons whose
@@ -406,9 +435,11 @@ var watchOwnLabels = map[string]bool{
 }
 
 // Disabled on a watch only: healthlited asserts the Mach timebase is the Apple chips' 125/3,
-// and here the guest reads the host's counter, whose rate is the host's.
+// and here the guest reads the host's counter, whose rate is the host's. locationd: a watch's
+// registry has no motion sensors to serve (registry.go), and it was never run there.
 var watchDisabledLabels = []string{
 	"com.apple.healthlited",
+	"com.apple.locationd",
 }
 
 // isWatch says whether the root's firmware is watchOS (SystemVersion.plist's ProductName).
@@ -452,7 +483,7 @@ func pruneLaunchdDocFor(doc map[string]any, watch bool) {
 				continue
 			}
 			label, _ := job["Label"].(string)
-			if launchdCoreKeepLabels[label] || (watch && watchKeepLabels[label]) {
+			if launchdCoreKeepLabels[label] || launchdEagerLabels[label] || (watch && watchKeepLabels[label]) {
 				continue
 			}
 			if disabled[label] {
