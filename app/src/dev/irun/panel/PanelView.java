@@ -4,20 +4,26 @@ package dev.irun.panel;
 
 import android.app.Activity;
 import android.content.Context;
+import android.database.ContentObserver;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.view.Choreographer;
 import android.view.Display;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
+import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 
@@ -44,8 +50,28 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * keeps moving) the Home Screen is there.
  */
 final class PanelView extends SurfaceView implements SurfaceHolder.Callback, PanelLink.Listener {
-    /** The panel's shape until the first frame says otherwise (iPhone14,7). */
+    /**
+     * The rate to ask for with saver off: the guest's own, as it reports it
+     * (onRefreshRate). Never raised above it (see saverObserver).
+     */
     private volatile int requestedHz;
+    private volatile boolean saverOn;  // saver as last applied; any thread
+    // Battery saver changes, as Settings.Global's low_power: on, this panel's rate
+    // requests cap at 60 Hz; off, they go back to the guest's own rate. The guest's
+    // beat cannot move (kernel/main.cpp baked --refresh into its environment at
+    // boot, at the capped peak whether saver was on or not), only these requests.
+    // A CPU guest beats at ikernel's 60 Hz default (no --refresh is passed where
+    // the GPU's host did not start), so going back to its reported rate, never to
+    // the peak, keeps its requests at its own rate after saver leaves.
+    private final ContentObserver saverObserver = new ContentObserver(new Handler(Looper.getMainLooper())) {
+        @Override
+        public void onChange(boolean selfChange, Uri uri) {
+            boolean saver = saverOnNow();
+            if (saver == saverOn) return;
+            saverOn = saver;
+            applyRate(effectiveHz(saver));
+        }
+    };
     private final float defaultAspect;
     /**
      * A watch: its panel is small, as a watch's is, with round corners, in a case (WatchCase).
@@ -54,6 +80,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
      * every watch is about as large as the largest is in the hand, and sharp.
      */
     private final boolean watch;
+    private final boolean mac;
     private static final float WATCH_FILL = 0.70f;
     static final float WATCH_CORNER = 0.2f;
     private volatile float pixelScale;  // this screen's pixels for one of the panel's
@@ -78,6 +105,8 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     private static final long READY_AT_LATEST_MS = 120_000;
     /** A watch's system has nothing of ours in it to say so: it is taken to be up this long after it is there. */
     private static final long WATCH_READY_MS = 45_000;
+    /** macOS fades in as soon as WindowServer draws its first frame, or after this fallback. */
+    private static final long MAC_READY_MS = 12_000;
     private final long readyAtLatest;
     /**
      * After iOS's word: frames that stop for QUIET_MS have taken the Apple logo away; ones that
@@ -89,6 +118,25 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     private Bitmap frame;              // guarded by lock
     private boolean surfaceReady;      // guarded by lock
     private volatile boolean panelOn = true;
+    private BootStats stats;
+    private long linkBaseline;
+
+    void observe(PanelLink source, BootStats boot, boolean fresh) {
+        synchronized (lock) {
+            if (link != source) return;
+            stats = boot;
+            linkBaseline = linkFrames;
+            if (boot != null && !fresh) boot.resume(android.os.SystemClock.elapsedRealtime(), DisplayLink.frames());
+        }
+    }
+
+    void sampleFrames() {
+        synchronized (lock) {
+            if (stats != null && stats == Kernel.stats && !stats.ended())
+                stats.sample(android.os.SystemClock.elapsedRealtime(), DisplayLink.frames() + linkFrames - linkBaseline);
+        }
+    }
+
     private boolean connected;
     private boolean ready;             // guarded by lock; iOS said its Home Screen is up
     private long connectedAt;          // guarded by lock
@@ -103,10 +151,10 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     private int exclusionWidth, exclusionHeight;  // main thread: last bounds sent to gesture exclusion
     private float exclusionDensity;
     private boolean exclusionActive;   // main thread: whether non-empty exclusion rects are applied
-    private final AtomicBoolean exclusionRefreshQueued = new AtomicBoolean();
-    private final Runnable exclusionRefresh = () -> {
-        exclusionRefreshQueued.set(false);
-        if (Build.VERSION.SDK_INT >= 29) updateGestureExclusion(getWidth(), getHeight());
+    private final AtomicBoolean controlsRefreshQueued = new AtomicBoolean();
+    private final Runnable controlsRefresh = () -> {
+        controlsRefreshQueued.set(false);
+        updateControls();
     };
     private final Paint bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -141,13 +189,35 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         animation = new BootAnimation(android.graphics.BitmapFactory.decodeResource(
                 getResources(), R.drawable.irun_boot));
         Device device = Device.current(context);
-        defaultAspect = device.aspect;
         watch = device == Device.WATCH;
-        readyAtLatest = watch ? WATCH_READY_MS : READY_AT_LATEST_MS;
+        mac = device == Device.MAC;
+        if (mac) {
+            int[] geom = Device.macPanelGeometry(context);
+            defaultAspect = (float) geom[0] / geom[1];
+        } else {
+            defaultAspect = device.aspect;
+        }
+        readyAtLatest = watch ? WATCH_READY_MS : mac ? MAC_READY_MS : READY_AT_LATEST_MS;
+        saverOn = saverOnNow();
         getHolder().addCallback(this);
         textPaint.setColor(Color.LTGRAY);
         textPaint.setTextAlign(Paint.Align.CENTER);
         java.util.Arrays.fill(pointerOfFinger, -1);
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        getContext().getContentResolver().registerContentObserver(
+                Settings.Global.getUriFor("low_power"), false, saverObserver);
+        int hz = requestedHz;
+        if (hz > 0) onRefreshRate(hz);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        getContext().getContentResolver().unregisterContentObserver(saverObserver);
+        super.onDetachedFromWindow();
     }
 
     /** What the screen says while there is no picture. */
@@ -168,6 +238,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     /** A new boot: the failure the last one ended with goes. */
     void clearFailure() {
         layerFramesAtBoot = DisplayLink.frames();
+        requestedHz = 0;  // the last boot's rate goes with it: the new guest reports its own
         failed = false;
         status = "";
         statusDetail = "";
@@ -179,13 +250,6 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         onConnection(link, false);
     }
 
-    @Override
-    protected void onAttachedToWindow() {
-        super.onAttachedToWindow();
-        int hz = requestedHz;
-        if (hz > 0) onRefreshRate(hz);
-    }
-
     // ---- drawing ----
 
     @Override
@@ -194,13 +258,17 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         if (Build.VERSION.SDK_INT >= 29) updateGestureExclusion(right - left, bottom - top);
     }
 
-    /** Refreshes side back-gesture exclusion on the main thread whenever guest visibility changes. */
-    private void refreshGestureExclusion() {
+    private void updateControls() {
+        if (Build.VERSION.SDK_INT >= 29) updateGestureExclusion(getWidth(), getHeight());
+    }
+
+    /** The gesture exclusion area follows panel visibility on the main thread. */
+    private void refreshControls() {
         if (Build.VERSION.SDK_INT < 29) return;
         if (Looper.myLooper() == Looper.getMainLooper()) {
-            updateGestureExclusion(getWidth(), getHeight());
-        } else if (exclusionRefreshQueued.compareAndSet(false, true)) {
-            post(exclusionRefresh);
+            updateControls();
+        } else if (controlsRefreshQueued.compareAndSet(false, true)) {
+            post(controlsRefresh);
         }
     }
 
@@ -268,8 +336,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         }
         DisplayLink.surface(this, holder.getSurface());
         placeLayer();
-        int hz = requestedHz;
-        if (hz > 0) onRefreshRate(hz);
+        applyRateNow();
         draw();
         keepMoving();
     }
@@ -366,7 +433,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     }
 
     /** Every touch iOS has of this view ends, cancelled where it last was; the side button held by one, too. */
-    private void cancelTouches() {
+    void cancelTouches() {
         if (link == null) return;
         long now = SystemClock.uptimeMillis() * 1000000L;  // the clock of a touch's own time
         for (int f = 0; f < MAX_FINGERS; f++) {
@@ -376,7 +443,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         }
         if (waking) {
             waking = false;
-            refreshGestureExclusion();
+            refreshControls();
             link.key(PanelLink.USAGE_POWER, false);
         }
     }
@@ -458,7 +525,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
             // A failure shows nothing of the GPU's own layer, whatever the link says it has
             // ready: the reason is the screen.
             DisplayLink.alpha(this, failed ? 0 : alpha);
-            refreshGestureExclusion();
+            refreshControls();
         }
     }
 
@@ -552,6 +619,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
 
     /** iOS is there with its Home Screen (or should be by now). Holds lock. */
     private boolean up(long now) {
+        if (mac) return connected && (DisplayLink.frames() + linkFrames > 0 || now - connectedAt >= readyAtLatest);
         return connected && (ready || now - connectedAt >= readyAtLatest);
     }
 
@@ -618,17 +686,49 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         panelOn = on;
         placeLayer();
         draw();
-        refreshGestureExclusion();
+        refreshControls();
     }
 
     /**
      * iOS draws `hz` times a second at most: this window asks for the mode of the screen that
      * refreshes so (the slowest that is fast enough, of those as large as the one it is in),
      * and the layer of the GPU's pictures for that rate. What the system gives is its to say.
+     * Battery saver caps those requests at 60 Hz while it is on and lets them back to
+     * the guest's own rate when it goes off (saverObserver); the guest's own beat,
+     * set at boot to the capped peak, does not move.
      */
     @Override
     public void onRefreshRate(int hz) {
-        requestedHz = hz;
+        // Heard again at each panel power change: never back below the most this
+        // guest has reported (clearFailure resets it between boots).
+        if (hz > requestedHz) requestedHz = hz;
+        applyRateNow();
+    }
+
+    /** Whether battery saver is on now. */
+    private boolean saverOnNow() {
+        PowerManager pm = getContext().getSystemService(PowerManager.class);
+        return pm != null && pm.isPowerSaveMode();
+    }
+
+    /** The rate to ask for now: `requestedHz`, capped at the saver rate (60 Hz) under saver. */
+    private int effectiveHz(boolean saver) {
+        if (!saver) return requestedHz;
+        int hz = Math.round(Gpu.allowedRate(getContext(), true));
+        if (hz < 10) hz = 60;
+        return requestedHz > 0 ? Math.min(hz, requestedHz) : hz;
+    }
+
+    /** Asks for the rate the display allows now. Any thread. */
+    private void applyRateNow() {
+        boolean saver = saverOnNow();
+        saverOn = saver;
+        applyRate(effectiveHz(saver));
+    }
+
+    /** Asks for `hz`: the layer's rate at once, the window's mode on the main thread. */
+    private void applyRate(int hz) {
+        if (hz <= 0) return;
         DisplayLink.frameRate(this, hz);
         post(() -> {
             Display display = getDisplay();
@@ -658,6 +758,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
             if (link != source) return;
             long now = SystemClock.uptimeMillis();
             boolean wasUp = up(now);
+            if (isConnected && stats != null) stats.connection(android.os.SystemClock.elapsedRealtime());
             connected = isConnected;
             connectedAt = now;
             if (wasUp) downSince = now;
@@ -666,7 +767,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         if (!isConnected) java.util.Arrays.fill(pointerOfFinger, -1);
         draw();
         post(this::keepMoving);
-        refreshGestureExclusion();
+        refreshControls();
     }
 
     /** Whether iOS's Home Screen is up, its boot screen gone (HomeReady). Any thread. */
@@ -674,6 +775,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         synchronized (lock) {
             long now = SystemClock.uptimeMillis();
             boolean wasUp = up(now);
+            if (isReady && stats != null) stats.home(android.os.SystemClock.elapsedRealtime());
             if (isReady && !ready) {
                 readyAt = now;
                 framesAtReady = framesSeen = DisplayLink.frames() + linkFrames;
@@ -684,7 +786,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         }
         draw();
         post(this::keepMoving);
-        refreshGestureExclusion();
+        refreshControls();
     }
 
     // ---- touches ----
@@ -721,6 +823,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
      * (the Home indicator's, the status bar's) on any phone's screen.
      */
     private float atRim(float py) {
+        if (mac) return py;
         android.util.DisplayMetrics m = getResources().getDisplayMetrics();
         float dpi = m.ydpi >= 100 && m.ydpi <= 1000 ? m.ydpi : m.densityDpi;  // some report no ydpi
         float band = RIM_MM / 25.4f * dpi;
@@ -906,13 +1009,13 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         // side button, held for as long as the finger is down, and iOS sees no touch of it.
         if (action == MotionEvent.ACTION_DOWN && !panelOn) {
             waking = true;
-            refreshGestureExclusion();
+            refreshControls();
             link.key(PanelLink.USAGE_POWER, true);
         }
         if (waking) {
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                 waking = false;
-                refreshGestureExclusion();
+                refreshControls();
                 link.key(PanelLink.USAGE_POWER, false);
             }
             return true;
