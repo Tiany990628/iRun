@@ -22,8 +22,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.zip.CRC32;
-import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
+import java.util.zip.InflaterInputStream;
+import java.util.zip.ZipException;
 
 /**
  * The firmware, from Apple's servers: of the IPSW (a zip archive, the phone's 11.4 GB) only
@@ -149,13 +150,27 @@ final class FirmwareDownload {
     }
 
     static void delete(Context c) {
-        for (String m : Device.current(c).members) {
-            file(c, m).delete();
-            part(c, m).delete();
-            for (File f : chunkFiles(c, m)) f.delete();
-        }
+        for (String m : Device.current(c).members) deleteMember(c, m);
         status.phase = Phase.IDLE;
         status.done = 0;
+    }
+
+    static boolean deleteMember(Context c, String member) {
+        File part = part(c, member);
+        boolean deleted = true;
+        for (File f : new File[] {part, new File(part.getPath() + ".inflated"), file(c, member)}) {
+            if (!f.delete() && f.exists()) {
+                Log.w(TAG, "cannot delete " + f);
+                deleted = false;
+            }
+        }
+        for (File f : chunkFiles(c, member)) {
+            if (!f.delete() && f.exists()) {
+                Log.w(TAG, "cannot delete " + f);
+                deleted = false;
+            }
+        }
+        return deleted;
     }
 
     private static long sizeOf(Context c, String member) {
@@ -366,14 +381,25 @@ final class FirmwareDownload {
         }
         status.phase = Phase.VERIFYING;
         if (m.method == 8) {
-            byte[] data = inflate(readAll(part), m.size);
-            if (crc(data) != m.crc) {
-                part.delete();
-                throw new Failed(m.name + ": wrong checksum", false);
+            File inflated = new File(part.getPath() + ".inflated");
+            try {
+                if (inflateToFile(part, inflated, m.size) != m.crc) {
+                    inflated.delete();
+                    part.delete();
+                    for (File f : chunkFiles(context, m.name)) f.delete();
+                    throw new Failed(m.name + ": wrong checksum", false);
+                }
+            } catch (IOException e) {
+                inflated.delete();
+                throw e;
             }
-            try (OutputStream out = new FileOutputStream(part)) {
-                out.write(data);
+            if (!inflated.renameTo(whole)) {
+                inflated.delete();
+                throw new Failed("cannot rename " + inflated, false);
             }
+            part.delete();
+            Log.i(TAG, "firmware: " + m.name + " downloaded");
+            return;
         } else if (crc(part) != m.crc) {
             status.done -= part.length();
             part.delete();
@@ -504,31 +530,28 @@ final class FirmwareDownload {
         return crc.getValue();
     }
 
-    private static long crc(byte[] data) {
+    private long inflateToFile(File src, File dst, long size) throws IOException {
+        if (size > (256L << 20)) throw new Failed("deflated member of " + size + " bytes", false);
         CRC32 crc = new CRC32();
-        crc.update(data);
-        return crc.getValue();
-    }
-
-    private static byte[] inflate(byte[] raw, long size) throws IOException {
-        if (size > (64 << 20)) throw new Failed("deflated member of " + size + " bytes", false);
         Inflater inf = new Inflater(true);
-        try {
-            inf.setInput(raw);
-            byte[] out = new byte[(int) size];
-            int n = 0;
-            while (n < out.length && !inf.finished()) {
-                int k = inf.inflate(out, n, out.length - n);
-                if (k == 0 && (inf.needsInput() || inf.needsDictionary())) break;
-                n += k;
+        long total = 0;
+        byte[] buf = new byte[65536];
+        try (InputStream in = new InflaterInputStream(new FileInputStream(src), inf, 65536);
+             OutputStream out = new FileOutputStream(dst)) {
+            for (int n; (n = in.read(buf)) > 0; ) {
+                if (stopped) throw new Stopped();
+                total += n;
+                if (total > size) throw new Failed("deflated member larger than expected", false);
+                crc.update(buf, 0, n);
+                out.write(buf, 0, n);
             }
-            if (n != out.length) throw new Failed("short deflated member", false);
-            return out;
-        } catch (DataFormatException e) {
+        } catch (ZipException e) {
             throw new Failed("bad deflated member", false);
         } finally {
             inf.end();
         }
+        if (total != size) throw new Failed("short deflated member", false);
+        return crc.getValue();
     }
 
     private static byte[] readAll(File f) throws IOException {
