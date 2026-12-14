@@ -573,7 +573,7 @@ final class FirmwareDownload {
     private byte[] get(long from, int count) throws IOException {
         HttpURLConnection c = from < 0 ? open(-count, -1) : open(from, from + count - 1);
         try (InputStream in = c.getInputStream()) {
-            return readAll(in);
+            return FirmwareRange.metadata(in, count);
         } finally {
             untrack(c);
         }
@@ -602,13 +602,8 @@ final class FirmwareDownload {
                 if (code == 404 || code == 410) throw new Failed("the firmware is no longer on Apple's server (" + code + ")", false);
                 throw new IOException("HTTP " + code);
             }
-            // Content-Range: bytes A-B/TOTAL: the archive this build knows.
-            String range = c.getHeaderField("Content-Range");
-            if (range != null && range.contains("/")) {
-                String total = range.substring(range.indexOf('/') + 1).trim();
-                if (!total.equals("*") && Long.parseLong(total) != device.ipswSize)
-                    throw new Failed("the firmware on Apple's server is not the expected one", false);
-            }
+            if (!FirmwareRange.sameArchive(c.getHeaderField("Content-Range"), device.ipswSize, from, to))
+                throw new Failed("the firmware on Apple's server is not the expected one", false);
             if (etag == null) etag = c.getHeaderField("ETag");
         } catch (IOException | RuntimeException e) {
             untrack(c);

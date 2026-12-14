@@ -40,7 +40,7 @@ swipe='swipe() {
   dumpsys window | grep -aF mCurrentFocus= | grep -qF " dev.irun.panel/" || exit 1
   input swipe "$@" || exit 1
 }'
-L=$(adb shell "dumpsys SurfaceFlinger --list | grep -a -o 'iDroid panel#[0-9]*' | head -1")
+L=$(adb shell "dumpsys SurfaceFlinger --list | grep -a -o 'iRun panel#[0-9]*' | head -1")
 [ -n "$L" ] || { echo "drag.sh: no panel layer" >&2; exit 1; }
 n0=$(dsh "grep -a -c 'frames:' $IOS_LOG")
 adb shell "dumpsys SurfaceFlinger --latency-clear '$L'" >/dev/null || exit 1
