@@ -120,7 +120,7 @@ final class UpdateCheck {
         scroll.addView(notes);
 
         AlertDialog.Builder b = Dialogs.builder(a)
-                .setTitle(a.getString(r.beta ? R.string.update_title_beta : R.string.update_title, r.version, currentVersion(a)))
+                .setTitle(a.getString(R.string.update_title, r.version, currentVersion(a)))
                 .setView(scroll);
         if (atLaunch) {
             // Answered (a button, or back): not shown again in this process.
