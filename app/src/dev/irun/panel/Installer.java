@@ -205,7 +205,7 @@ final class Installer {
                         : (installed ? R.string.helper_remove_confirm : R.string.helper_install_confirm);
                 activity.runOnUiThread(() -> {
                     if (activity.isDestroyed() || activity.isFinishing() || Device.current(activity) != device) return;
-                    android.app.AlertDialog.Builder dialog = Dialogs.builder(activity)
+                    Dialogs.Builder dialog = Dialogs.builder(activity)
                             .setTitle(R.string.share_install)
                             .setMessage(message)
                             .setNegativeButton(android.R.string.cancel, null);
@@ -216,7 +216,7 @@ final class Installer {
                         });
                         if (newer) dialog.setNeutralButton(R.string.helper_update, (d, i) -> installHelper(activity, device));
                     } else dialog.setPositiveButton(R.string.helper_install, (d, i) -> installHelper(activity, device));
-                    android.app.AlertDialog shown = dialog.show();
+                    Dialogs.Modal shown = dialog.show();
                     // The installed state's positive action is "remove", which is destructive.
                     if (installed) Dialogs.danger(shown);
                 });
@@ -299,6 +299,7 @@ final class Installer {
         InstallJobs.Payload entries = new InstallJobs.Payload();
         File payloadRoot = new File(to.getCanonicalFile(), "Payload");
         Map<File, String> pendingSymlinks = new LinkedHashMap<>();
+        final long progressMs = 350;
         long last = android.os.SystemClock.elapsedRealtime();
         byte[] buf = new byte[1 << 16];
         for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
@@ -328,11 +329,18 @@ final class Installer {
             f.getParentFile().mkdirs();
             try (OutputStream out = new FileOutputStream(f)) {
                 for (int n; (n = zip.read(buf)) > 0; ) {
+                    // Deflated entries can return a few hundred bytes per read. Group short
+                    // reads into the same buffer, but still report progress on a slow provider.
+                    while (n < buf.length && android.os.SystemClock.elapsedRealtime() - last < progressMs) {
+                        int more = zip.read(buf, n, buf.length - n);
+                        if (more <= 0) break;
+                        n += more;
+                    }
                     space.beforeWrite(n);
                     out.write(buf, 0, n);
                     job.bytes += n;
                     long now = android.os.SystemClock.elapsedRealtime();
-                    if (now - last >= 350) {
+                    if (now - last >= progressMs) {
                         store.save(job, "unpacking", "");
                         last = now;
                     }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package dev.idroid.panel;
+package dev.irun.panel;
 
 import android.graphics.ImageFormat;
 import android.graphics.Rect;
