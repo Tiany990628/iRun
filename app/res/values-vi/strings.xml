@@ -188,9 +188,6 @@
     <string name="settings_search_empty">Không có cài đặt phù hợp</string>
     <string name="settings_version">Phiên bản %1$s</string>
     <string name="settings_update">Kiểm tra cập nhật</string>
-    <string name="settings_beta">Bản dựng Beta</string>
-    <string name="settings_beta_detail">Hiển thị cả bản dựng từ mã nguồn mới nhất theo từng thay đổi</string>
-    <string name="settings_beta_note">Bản beta được phát hành chưa qua kiểm thử đầy đủ. Khi tắt, bản đã cài vẫn giữ nguyên tới bản phát hành tiếp theo vì Android không cho cài phiên bản cũ đè lên bản mới.</string>
     <string name="settings_language">Ngôn ngữ</string>
     <string name="settings_language_app">Ngôn ngữ ứng dụng</string>
     <string name="settings_language_system">Mặc định hệ thống</string>
@@ -328,7 +325,6 @@
 
     <!-- Phiên bản mới (UpdateCheck). -->
     <string name="update_title">Đã có iRun %1$s (bạn đang dùng %2$s)</string>
-    <string name="update_title_beta">Đã có bản beta %1$s (bạn đang dùng %2$s)</string>
     <string name="update_no_notes">Bản phát hành này không có ghi chú.</string>
     <string name="update_download">Tải xuống</string>
     <string name="update_later">Để sau</string>

@@ -186,9 +186,6 @@
     <string name="settings_search_empty">No hay ajustes que coincidan</string>
     <string name="settings_version">Versión %1$s</string>
     <string name="settings_update">Buscar actualizaciones</string>
-    <string name="settings_beta">Compilaciones beta</string>
-    <string name="settings_beta_detail">Ofrecer también compilaciones del código más reciente, creadas con cada cambio</string>
-    <string name="settings_beta_note">Las compilaciones beta se publican sin probarse. Si desactivas esta opción, la que tengas instalada se mantiene hasta la próxima versión: Android no instala una versión anterior sobre una más nueva.</string>
     <string name="settings_language">Idioma</string>
     <string name="settings_language_app">Idioma de la app</string>
     <string name="settings_language_system">Predeterminado del sistema</string>
@@ -325,7 +322,6 @@
 
     <!-- New versions (UpdateCheck). -->
     <string name="update_title">iRun %1$s está disponible (tienes la %2$s)</string>
-    <string name="update_title_beta">La compilación beta %1$s está disponible (tienes la %2$s)</string>
     <string name="update_no_notes">Esta versión no tiene notas.</string>
     <string name="update_download">Descargar</string>
     <string name="update_later">Más tarde</string>
