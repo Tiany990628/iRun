@@ -16,8 +16,8 @@ public class UpdateSiteTest {
 
         // A redirect must name this release page, not merely contain its address.
         String[] valid = {page + "a/b", page + "a/b/#notes?x=1", page + "v0.9#notes?x=1",
-                "https://GITHUB.COM/tiann/iDroid/releases/tag/v0.9",
-                "https://github.com:443/tiann/iDroid/releases/tag/v0.9"};
+                "https://GITHUB.COM/Tiany990628/iRun/releases/tag/v0.9",
+                "https://github.com:443/Tiany990628/iRun/releases/tag/v0.9"};
         String[] tags = {"a/b", "a/b", "v0.9", "v0.9", "v0.9"};
         for (int i = 0; i < valid.length; i++)
             if (!tags[i].equals(UpdateSite.tagOf(valid[i]))) throw new AssertionError(valid[i]);
@@ -26,14 +26,14 @@ public class UpdateSiteTest {
                 "https://example.invalid/#" + page + "v0.9",
                 "https://github.com/other/repo?next=" + page + "v0.9",
                 "//example.invalid/" + page + "v0.9",
-                "//github.com/tiann/iDroid/releases/tag/v0.9",
-                "///tiann/iDroid/releases/tag/v0.9",
-                "http://github.com/tiann/iDroid/releases/tag/v0.9",
-                "https://user@github.com/tiann/iDroid/releases/tag/v0.9",
-                "https://github.com:8443/tiann/iDroid/releases/tag/v0.9",
-                "https://github.com.example.invalid/tiann/iDroid/releases/tag/v0.9",
-                "https://g\u0131thub.com/tiann/iDroid/releases/tag/v0.9",
-                "https://g\u0130thub.com:443/tiann/iDroid/releases/tag/v0.9",
+                "//github.com/Tiany990628/iRun/releases/tag/v0.9",
+                "///Tiany990628/iRun/releases/tag/v0.9",
+                "http://github.com/Tiany990628/iRun/releases/tag/v0.9",
+                "https://user@github.com/Tiany990628/iRun/releases/tag/v0.9",
+                "https://github.com:8443/Tiany990628/iRun/releases/tag/v0.9",
+                "https://github.com.example.invalid/Tiany990628/iRun/releases/tag/v0.9",
+                "https://g\u0131thub.com/Tiany990628/iRun/releases/tag/v0.9",
+                "https://g\u0130thub.com:443/Tiany990628/iRun/releases/tag/v0.9",
                 page + "v 0.9", page + "v0.9%", page + "../v0.9",
                 page + "%2e%2e/v0.9", page + "a//b", page + "%2f", page + "/"})
             if (UpdateSite.tagOf(none) != null) throw new AssertionError(none);
