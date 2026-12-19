@@ -10,7 +10,7 @@ import tempfile
 import unittest
 
 
-PANEL = Path(__file__).resolve().parents[2] / "app/src/dev/idroid/panel"
+PANEL = Path(__file__).resolve().parents[2] / "app/src/dev/irun/panel"
 
 # Only platform types and the unused Wi-Fi notification are substituted. Compile
 # the whole production NetworkLink; invoke its publisher without a network service.
