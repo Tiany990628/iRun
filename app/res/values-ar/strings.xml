@@ -156,7 +156,7 @@
     <string name="helper_install_pad">تثبيت iRun Assistant لفتح ملفات IPA وTIPA المشتركة على iPad؟</string>
     <string name="helper_remove_pad">إلغاء تثبيت iRun Assistant وامتداد المشاركة الخاص به على iPad؟</string>
     <string name="helper_unavailable">هذا الإصدار لا يتضمن iRun Assistant.</string>
-    <string name="helper_install_confirm">تثبيت iRun Assistant في iOS؟ سيحل محل iDroid Clip.</string>
+    <string name="helper_install_confirm">تثبيت iRun Assistant في iOS؟ سيحل محل iRun Clip.</string>
     <string name="helper_remove_confirm">إلغاء تثبيت iRun Assistant؟ سيؤدي ذلك إلى إزالة نقل الحافظة وامتداد المشاركة في iOS.</string>
     <string name="helper_install">تثبيت</string>
     <string name="helper_update">تحديث المساعد</string>

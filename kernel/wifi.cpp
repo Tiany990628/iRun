@@ -641,7 +641,7 @@ Sys handle_get_a80211(uint64_t arg, A80211Req& req) {
       return Sys::ok();
     case 43:  // DRIVER_VERSION
     case 44: {  // HARDWARE_VERSION
-      char ver[256] = "iDroid Android Wi-Fi Bridge";
+      char ver[256] = "iRun Android Wi-Fi Bridge";
       if (!give_guest(req, ver, sizeof ver)) return Sys::fail(d::EFAULT_);
       return Sys::ok();
     }

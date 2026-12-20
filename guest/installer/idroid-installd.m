@@ -646,7 +646,7 @@ static NSString* installEntry(NSString* entry, NSString** name, NSString** insta
     if ([bundleID isEqual:@"dev.idroid.install"] && clipboardContainer(ws, bundleID) &&
         [ws applicationIsInstalled:@"dev.idroid.clip"] &&
         !removeHelper(@"dev.idroid.clip", @"Clip.app"))
-      NSLog(@"Could not retire iDroid Clip");
+      NSLog(@"Could not retire iRun Clip");
   }
   return failure;
 }
@@ -943,7 +943,7 @@ static void repairDpkgStatusVirtualPackages(void) {
         [out appendString:[out hasSuffix:@"\n"] ? @"\n" : @"\n\n"];
       }
       [out appendFormat:@"Package: %@\nStatus: install ok installed\nPriority: required\n"
-                         "Section: System\nMaintainer: iDroid\nArchitecture: iphoneos-arm64\n"
+                         "Section: System\nMaintainer: iRun\nArchitecture: iphoneos-arm64\n"
                          "Version: %@\nDescription: %@\n\n",
                         kPkgs[i][0], kPkgs[i][1], kPkgs[i][2]];
     }
@@ -1729,7 +1729,7 @@ int main(int argc, char **argv) {
         for (ssize_t i = 0; i < n; ++i) @autoreleasepool {
           if (buf[i] == 'U') {
             if (!removeHelper(@"dev.idroid.install", @"Install.app"))
-              alert(@"iDroid", @"Could not uninstall the assistant.");
+              alert(@"iRun", @"Could not uninstall the assistant.");
           } else if (buf[i] == 'C') {
             openClipboard([NSClassFromString(@"LSApplicationWorkspace") defaultWorkspace]);
           } else if (buf[i] == 'c') {

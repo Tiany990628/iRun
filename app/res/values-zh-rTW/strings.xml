@@ -312,7 +312,7 @@
     <string name="gpu_experimental">實驗性 GPU 支援（PanVK）：GPU 可以為 iOS 繪製。</string>
     <string name="gpu_services">iOS 由 CPU 繪製。GPU 可加速內建桌布，安裝相機元件後也可加速相機預覽。</string>
     <string name="helper_install">安裝</string>
-    <string name="helper_install_confirm">在 iOS 中安裝 iRun 助手？助手會替代原有的 iDroid Clip。</string>
+    <string name="helper_install_confirm">在 iOS 中安裝 iRun 助手？助手會替代原有的 iRun Clip。</string>
     <string name="helper_install_pad">在 iPad 中安裝 iRun 助手，以便從分享選單安裝 IPA、TIPA 檔案？</string>
     <string name="helper_offline">請先啟動 iOS 再移除助手</string>
     <string name="helper_remove">移除</string>

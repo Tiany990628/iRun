@@ -208,7 +208,7 @@ static NSString *text(NSString *zh, NSString *en) {
       if (error) {
         NSString *reason = error.localizedFailureReason ?: error.userInfo[NSDebugDescriptionErrorKey] ?: error.localizedDescription;
         self->detail.text = [NSString stringWithFormat:@"%@ · %@ %ld\n%@", step, error.domain, (long)error.code, reason];
-      } else self->detail.text = text(@"在安卓端选择目录后，请在“文件” → “浏览” → “编辑”中启用 iDroid。", @"Choose a folder on Android, then enable iDroid in Files → Browse → Edit.");
+      } else self->detail.text = text(@"在安卓端选择目录后，请在“文件” → “浏览” → “编辑”中启用 iRun。", @"Choose a folder on Android, then enable iRun in Files → Browse → Edit.");
     });
   };
   dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{

@@ -83,7 +83,7 @@ static void checkNetwork(void) {
                                                        delegateQueue:nil];
       NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/"]];
       req.HTTPMethod = @"HEAD";
-      [req setValue:@"iDroid" forHTTPHeaderField:@"User-Agent"];
+      [req setValue:@"iRun" forHTTPHeaderField:@"User-Agent"];
       [req setValue:@"*" forHTTPHeaderField:@"Accept-Language"];
       [[session dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         finish(httpsResult(response, error));

@@ -143,7 +143,7 @@
     <string name="helper_install_pad">Установить Помощник iRun для открытия общих файлов IPA и TIPA на iPad?</string>
     <string name="helper_remove_pad">Удалить Помощник iRun и его расширение общего доступа iPad?</string>
     <string name="helper_unavailable">Эта сборка не включает Помощник iRun.</string>
-    <string name="helper_install_confirm">Установить Помощник iRun в iOS? Он заменяет iDroid Clip.</string>
+    <string name="helper_install_confirm">Установить Помощник iRun в iOS? Он заменяет iRun Clip.</string>
     <string name="helper_remove_confirm">Удалить Помощник iRun? Это удалит передачу буфера обмена и расширение общего доступа iOS.</string>
     <string name="helper_install">Установить</string>
     <string name="helper_update">Обновить помощник</string>

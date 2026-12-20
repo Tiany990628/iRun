@@ -154,7 +154,7 @@
     <string name="helper_install_pad">¿Instalar el Asistente de iRun para abrir en el iPad archivos IPA y TIPA compartidos?</string>
     <string name="helper_remove_pad">¿Desinstalar el Asistente de iRun y su extensión para compartir del iPad?</string>
     <string name="helper_unavailable">Esta compilación no incluye el Asistente de iRun.</string>
-    <string name="helper_install_confirm">¿Instalar el Asistente de iRun en iOS? Reemplaza a iDroid Clip.</string>
+    <string name="helper_install_confirm">¿Instalar el Asistente de iRun en iOS? Reemplaza a iRun Clip.</string>
     <string name="helper_remove_confirm">¿Desinstalar el Asistente de iRun? Se quitarán las transferencias del portapapeles y la extensión para compartir de iOS.</string>
     <string name="helper_install">Instalar</string>
     <string name="helper_update">Actualizar el asistente</string>

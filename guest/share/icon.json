@@ -8,7 +8,7 @@
     "specular": false,
     "translucency": { "enabled": false, "value": 0 }
   }, {
-    "layers": [{ "image-name": "Robot.svg", "name": "iDroid" }],
+    "layers": [{ "image-name": "Robot.svg", "name": "iRun" }],
     "specular": false,
     "translucency": { "enabled": false, "value": 0 }
   }],

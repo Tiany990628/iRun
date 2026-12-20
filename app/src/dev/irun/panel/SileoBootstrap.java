@@ -251,7 +251,7 @@ final class SileoBootstrap {
             String header = "Package: " + pkg[0] + "\n";
             if (!txt.startsWith(header) && !txt.contains("\n" + header)) {
                 add.append("\nPackage: ").append(pkg[0])
-                   .append("\nStatus: install ok installed\nPriority: required\nSection: System\nMaintainer: iDroid\nArchitecture: iphoneos-arm64\nVersion: ")
+                   .append("\nStatus: install ok installed\nPriority: required\nSection: System\nMaintainer: iRun\nArchitecture: iphoneos-arm64\nVersion: ")
                    .append(pkg[1])
                    .append("\nDescription: ").append(pkg[2]).append("\n");
             }

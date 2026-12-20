@@ -155,7 +155,7 @@
     <string name="helper_install_pad">Paylaşılan IPA ve TIPA dosyalarını iPad\'de açmak için iRun Yardımcısı yüklensin mi?</string>
     <string name="helper_remove_pad">iRun Yardımcısı ve iPad paylaşım uzantısı kaldırılsın mı?</string>
     <string name="helper_unavailable">Bu derleme iRun Yardımcısı\'nı içermiyor.</string>
-    <string name="helper_install_confirm">iRun Yardımcısı iOS\'a yüklensin mi? iDroid Clip\'in yerini alır.</string>
+    <string name="helper_install_confirm">iRun Yardımcısı iOS\'a yüklensin mi? iRun Clip\'in yerini alır.</string>
     <string name="helper_remove_confirm">iRun Yardımcısı kaldırılsın mı? Bu, pano aktarımlarını ve iOS paylaşım uzantısını kaldırır.</string>
     <string name="helper_install">Yükle</string>
     <string name="helper_update">Yardımcıyı güncelle</string>

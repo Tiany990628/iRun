@@ -156,7 +156,7 @@
     <string name="helper_install_pad">iPad で共有された IPA・TIPA ファイルを開くために iRun アシスタントをインストールしますか？</string>
     <string name="helper_remove_pad">iRun アシスタントと iPad 用の共有拡張機能をアンインストールしますか？</string>
     <string name="helper_unavailable">このビルドには iRun アシスタントが含まれていません。</string>
-    <string name="helper_install_confirm">iOS に iRun アシスタントをインストールしますか？従来の iDroid Clip を置き換えます。</string>
+    <string name="helper_install_confirm">iOS に iRun アシスタントをインストールしますか？従来の iRun Clip を置き換えます。</string>
     <string name="helper_remove_confirm">iRun アシスタントをアンインストールしますか？クリップボード転送と iOS 共有拡張機能も削除されます。</string>
     <string name="helper_install">インストール</string>
     <string name="helper_update">アシスタントを更新</string>

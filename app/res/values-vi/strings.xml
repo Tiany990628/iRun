@@ -156,7 +156,7 @@
     <string name="helper_install_pad">Cài iRun Assistant để mở tệp IPA và TIPA chia sẻ trên iPad?</string>
     <string name="helper_remove_pad">Gỡ cài đặt iRun Assistant và tiện ích chia sẻ trên iPad?</string>
     <string name="helper_unavailable">Bản dựng này không kèm iRun Assistant.</string>
-    <string name="helper_install_confirm">Cài đặt iRun Assistant trên iOS? Ứng dụng này sẽ thay thế iDroid Clip.</string>
+    <string name="helper_install_confirm">Cài đặt iRun Assistant trên iOS? Ứng dụng này sẽ thay thế iRun Clip.</string>
     <string name="helper_remove_confirm">Gỡ cài đặt iRun Assistant? Tính năng chuyển bộ nhớ tạm và tiện ích chia sẻ iOS sẽ bị gỡ.</string>
     <string name="helper_install">Cài đặt</string>
     <string name="helper_update">Cập nhật trợ lý</string>

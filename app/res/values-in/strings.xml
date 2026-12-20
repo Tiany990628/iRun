@@ -156,7 +156,7 @@
     <string name="helper_install_pad">Instal iRun Assistant untuk membuka file IPA dan TIPA yang dibagikan di iPad?</string>
     <string name="helper_remove_pad">Uninstal iRun Assistant dan ekstensi berbagi iPad-nya?</string>
     <string name="helper_unavailable">Build ini tidak menyertakan iRun Assistant.</string>
-    <string name="helper_install_confirm">Instal iRun Assistant di iOS? Ini menggantikan iDroid Clip.</string>
+    <string name="helper_install_confirm">Instal iRun Assistant di iOS? Ini menggantikan iRun Clip.</string>
     <string name="helper_remove_confirm">Uninstal iRun Assistant? Ini akan menghapus transfer papan klip dan ekstensi berbagi iOS.</string>
     <string name="helper_install">Instal</string>
     <string name="helper_update">Perbarui asisten</string>

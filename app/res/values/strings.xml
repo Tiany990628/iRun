@@ -155,7 +155,7 @@
     <string name="helper_install_pad">Install iRun Assistant to open shared IPA and TIPA files on iPad?</string>
     <string name="helper_remove_pad">Uninstall iRun Assistant and its iPad share extension?</string>
     <string name="helper_unavailable">This build does not include iRun Assistant.</string>
-    <string name="helper_install_confirm">Install iRun Assistant in iOS? It replaces iDroid Clip.</string>
+    <string name="helper_install_confirm">Install iRun Assistant in iOS? It replaces iRun Clip.</string>
     <string name="helper_remove_confirm">Uninstall iRun Assistant? This removes clipboard transfers and the iOS share extension.</string>
     <string name="helper_install">Install</string>
     <string name="helper_update">Update assistant</string>
