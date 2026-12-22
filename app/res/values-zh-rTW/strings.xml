@@ -50,8 +50,8 @@
     <string name="phantom_adb_confirmed">已用 ADB 解除（按你的確認）</string>
     <string name="phantom_on">開啟中：iOS 會被結束</string>
     <string name="phantom_not_needed">這個 Android 版本沒有這項限制。</string>
-    <string name="phantom_how_settings">在開發人員選項中打開<b>停用子進程限制</b>（Disable child process restrictions），然後回到這裡。</string>
-    <string name="phantom_how_devoptions">開發人員選項還沒有打開。進入<b>關於手機</b>，連續點按<b>版本號碼</b>（有些手機是系統版本號碼）七次，然後回到這裡。</string>
+    <string name="phantom_how_settings">點按下方按鈕。在清單很下方開啟停用子進程限制（Disable child process restrictions），然後回到這裡。</string>
+    <string name="phantom_how_devoptions">點按下方按鈕。在關於手機中找到版本號碼（通常在最下方，Samsung 手機在「軟體資訊」中，有些手機是系統版本號碼），連續點按七次。Android 可能會要求輸入你的 PIN 碼。完成後回到這裡進行第 2 步。</string>
     <string name="phantom_how_adb">這個 Android 版本只能在電腦上用 ADB 解除（需打開 USB 偵錯）。運行：</string>
     <string name="phantom_how_adb_fallback">如果手機上沒有這個開關，可以在電腦上用 ADB 解除：</string>
     <string name="phantom_open_devoptions">打開開發人員選項</string>
@@ -452,7 +452,7 @@
     <string name="phone_pixel_perfect_detail">將 iPhone 畫面以 1:1 置中顯示，放得下時帶黑邊；視窗較小時縮小至符合。</string>
     <string name="gpu_pad_services">由 CPU 繪製 iPadOS，GPU 可加速內建桌布。</string>
     <string name="gpu_apps_device">GPU 可繪製 App；畫面由處理器合成。</string>
-    <string name="phantom_adb_verify">已經用過 ADB 了嗎？請用下方指令檢查限制。如果顯示 max_phantom_processes=2147483647，即使警告仍在，也請點選下方的「%1$s」；否則請依照步驟解除限制。</string>
+    <string name="phantom_adb_verify">已經用過 ADB 了嗎？請用下方指令檢查限制。如果顯示 max_phantom_processes=2147483647，即使警告仍在，也請點選「%1$s」。</string>
     <string name="staging_clean">清除未完成的安裝</string>
     <string name="staging_title">清除 %1$s 未完成的安裝？</string>
     <string name="staging_detail">這只會刪除已解包的暫存檔案。你可以繼續下載，或再次使用本機 IPSW。已安裝的系統及其資料會保留。</string>
@@ -536,12 +536,12 @@
     <string name="gpu_required_report">回報這臺裝置的 GPU 時，請複製下面的詳情。</string>
     <string name="gpu_cpu_anyway">仍然使用 CPU 渲染</string>
     <string name="gpu_cpu_title">使用 CPU 渲染？</string>
-    <string name="gpu_cpu_detail">這臺裝置不受支援。iOS 用處理器代替 GPU 繪製時會卡頓、幀率很低，部分介面和應用程式顯示異常。\n\n這是預期行為，不是 bug：這臺裝置上的速度和顯示問題不會被處理。</string>
+    <string name="gpu_cpu_detail">iOS 用處理器代替 GPU 繪製時會卡頓、幀率很低，部分介面和應用程式顯示異常。\n\n這是預期行為，不是 bug：這臺裝置上的速度和顯示問題不會被處理。</string>
     <string name="gpu_cpu_confirm">仍然使用</string>
     <string name="gpu_cpu_wait">仍然使用（%1$d）</string>
-    <string name="settings_cpu_rendering">CPU 渲染（不受支援）</string>
-    <string name="settings_cpu_rendering_detail">這臺裝置的 GPU 無法為 iOS 繪製，iOS 仍然啟動。很慢；速度和顯示問題屬於預期。</string>
-    <string name="settings_cpu_rendering_lighter">為減輕處理器負擔，iPhone 以 2× 繪製，並開啟 iOS 的「降低透明度」。在下次啟動 iPhone 時生效。</string>
+    <string name="settings_cpu_rendering">允許改用 CPU 渲染（不受支援）</string>
+    <string name="settings_cpu_rendering_detail">如果 GPU 無法渲染，允許 iOS 使用 CPU 啟動。CPU 渲染速度慢，可能出現顯示異常。</string>
+    <string name="settings_cpu_rendering_lighter">使用 CPU 渲染時，iPhone 會以 2× 倍率顯示，並開啟 iOS 的「降低透明度」。變更在下次啟動 iPhone 時生效。</string>
     <string name="mac_desktop_video_codec">視訊編解碼器</string>
     <string name="mac_desktop_video_codec_h265">H.265 (HEVC)</string>
     <string name="mac_desktop_video_codec_h265_desc">壓縮效率較高，文字與漸層更清晰（支援時建議）</string>
@@ -675,7 +675,7 @@
     <string name="phone_points_auto_native">自動 · %1$d pt（%2$s，%3$d×，原生 1:1）</string>
     <string name="phone_points_auto_min">自動 · %1$d pt（%2$s，%3$d×，最小寬度）</string>
     <string name="phone_points_auto_fallback">自動 · %1$d pt（%2$s，%3$d×）</string>
-    <string name="phone_points_auto_cpu">自動 · %1$d pt（%2$s，2× CPU）</string>
+    <string name="phone_points_auto_cpu">自動 · 使用 CPU 時 %1$d pt（%2$s，2×）</string>
     <string name="settings_dynamic_island">動態島</string>
     <string name="settings_dynamic_island_off">關閉</string>
     <string name="settings_dynamic_island_activities">有即時動態時顯示</string>
@@ -687,4 +687,37 @@
     <string name="settings_mac_resolution_auto_detail">自動（%1$s）</string>
     <string name="settings_mac_resolution_desktop_override">已被電腦桌面模式覆蓋</string>
     <string name="settings_gpu_driver_panvk">PanVK</string>
+    <string name="gpu_start_failed">iOS 的 GPU 渲染啟動失敗。已安裝的 App 和資料都會保留。</string>
+    <string name="gpu_check_failed">未能完成 GPU 檢測，請重新檢測。</string>
+    <string name="nav_pin">固定螢幕（阻止 Android 手勢）</string>
+    <string name="nav_unpin">取消固定螢幕</string>
+    <string name="nav_pin_unavailable">請先在 Android 的安全性設定中開啟「固定應用程式」</string>
+    <string name="rebuild_icons">重建 App 圖示</string>
+    <string name="rebuild_icons_detail">圖示空白或錯亂時使用。下次以完整 GPU 模式啟動時，系統會清除圖示快取並使用 CPU 重繪圖示，僅執行一次。請等待幾分鐘。App 和資料都會保留。</string>
+    <string name="status_failed_phantom">可能被 Android 的 32 子進程限制終止。請在開發人員選項或用 ADB 解除限制。</string>
+    <string name="phantom_steps">在 Android 設定中完成兩個步驟即可解除限制，不需要電腦。只做第一步是不夠的。</string>
+    <string name="phantom_step1">第 1 步（共 2 步）：顯示開發人員選項</string>
+    <string name="phantom_step2">第 2 步（共 2 步）：開啟開關</string>
+    <string name="phantom_step_next">現在進行</string>
+    <string name="phantom_step_skip">已能看到開發人員選項，跳過</string>
+    <string name="phantom_step_done">已完成</string>
+    <string name="phantom_other_way">找不到這個開關，或已經用電腦處理好了？</string>
+    <string name="settings_color_style">動態取色（Monet）</string>
+    <string name="settings_color_style_detail">開啟後跟隨桌布取色（Monet），關閉時使用預設綠色主題</string>
+    <string name="settings_bottom_room">為 Android 底部手勢留出空間</string>
+    <string name="settings_bottom_room_on">Android 導覽列隱藏時，底部留出一條黑邊給 Android，從 iOS 底部邊緣上滑不會觸發 Android 的回到主畫面</string>
+    <string name="settings_bottom_room_off">畫面鋪滿到底部邊緣；Android 的回到主畫面手勢可能搶走那裡的上滑</string>
+    <string name="settings_right_edge_home">右邊緣返回手勢回到主畫面</string>
+    <string name="settings_right_edge_home_on">從 Android 右邊緣向內滑動會回到 iOS 主畫面，不會傳給 iOS</string>
+    <string name="settings_right_edge_home_off">右邊緣的滑動不觸發 Android 返回，直接交給 iOS</string>
+    <string name="settings_pin_screen">固定螢幕以阻止 Android 手勢</string>
+    <string name="settings_pin_screen_on">開啟時請求 Android 固定螢幕，阻止 Android 的回到主畫面、最近使用的應用程式和通知列下拉手勢</string>
+    <string name="settings_pin_screen_off">Android 系統手勢在頂部和底部邊緣仍然有效</string>
+    <string name="tv_remote">遙控器</string>
+    <string name="tv_remote_hint">輕掃移動 · 輕點選取</string>
+    <string name="tv_show_here">切回本機顯示</string>
+    <string name="tv_show_external">顯示到 %1$s</string>
+    <string name="tv_external_unnamed">外接顯示器</string>
+    <string name="tv_back">返回</string>
+    <string name="tv_home">主畫面</string>
 </resources>

@@ -8,11 +8,12 @@
 
 <p align="center">
   Run unmodified iOS natively on Android, inside an ordinary app.<br>
+  Or iPadOS, macOS, watchOS, tvOS.<br>
   No flashing. No root. No CPU emulation.
 </p>
 
 <p align="center">
-  <a href="https://irun.run/">Website</a> ·
+  <a href="https://iosr.pages.dev/">Website</a> ·
   <a href="https://github.com/Tiany990628/iRun/releases/latest">Download APK</a> ·
   <a href="https://youtube.com/shorts/Af5EwiU-crM">Demo Video</a> ·
   <a href="KNOWN-ISSUES.md">Known Issues</a> ·
@@ -24,6 +25,8 @@
 iRun runs an unmodified iOS system on Android — up to the Home Screen and apps — natively
 on your phone's arm64 CPU, inside an ordinary app, without root or flashing. There is no CPU
 emulation and no hypervisor: a small program, `ikernel`, stands in for Apple's XNU kernel.
+Apple's other systems are built on the same kernel, so iRun runs them too: see
+[Supported systems](#supported-systems).
 
 > **Work in progress.** Expect rough edges and missing features. iRun contains no Apple
 > software: the app downloads the firmware directly from Apple's servers onto your device.
@@ -38,10 +41,28 @@ emulation and no hypervisor: a small program, `ikernel`, stands in for Apple's X
 
 <p align="center">
   <a href="https://youtube.com/shorts/Af5EwiU-crM">Watch on YouTube Shorts: iOS 27.2 running on Android in an ordinary app</a>
-  · Interactive preview at <a href="https://irun.run/">irun.run</a>
+  · Interactive preview at <a href="https://iosr.pages.dev/">iosr.pages.dev</a>
 </p>
 
+## Supported systems
+
+| System | Device | Status | Download | Free storage |
+| --- | --- | --- | --- | --- |
+| **iOS 27.2.1** | iPhone 14 | Default, the most complete | 11 GB | 50 GB |
+| **iPadOS 27.2.1** | iPad mini (6th generation) | Supported | 10.5 GB | 50 GB |
+| **macOS 27.2.1** | MacBook Air (M1) | Experimental | 14 GB | 65 GB |
+| **watchOS 27.2** | Apple Watch Series 9 | Experimental | 5 GB | 24 GB |
+| **tvOS 27.3** ([guide](docs/tvos.md)) | Apple TV 4K | Experimental | 5 GB | 26 GB |
+| **HomeView Software 27.3** ([guide](docs/homeview.md)) | Apple HomeView | Experimental | 7.4 GB | 29 GB |
+
+Choose one on the welcome screen, and add others later in **Settings → Device**. The app
+downloads and prepares each of them on the phone. They are installed side by side, each with
+its own apps and data, and one runs at a time. In the experimental ones, some system services
+and apps do not work yet.
+
 ## What it can do
+
+This list is about iOS; the other systems share the kernel, the graphics and the network.
 
 - **Ordinary app, no flashing or root.** Your Android system and data stay untouched.
   Switching away keeps iOS running in the background; force-stopping or uninstalling the app
@@ -63,15 +84,16 @@ emulation and no hypervisor: a small program, `ikernel`, stands in for Apple's X
   within iRun, then share a file from Files to iRun and confirm in iOS.
   This does not provide TrollStore privileges.
 - **Browse an Android folder in Files (experimental).** Choose *Shared Android folder*
-  in iDroid settings and grant read access to one folder. In the iOS assistant, tap
-  *Connect or refresh Android folder*, then enable *iDroid* in *Files → Browse → … → Edit*.
-  Update the assistant in iDroid settings after upgrading the bundled provider.
+  in iRun settings and grant read access to one folder. In the iOS assistant, tap
+  *Connect or refresh Android folder*, then enable *iRun* in *Files → Browse → … → Edit*.
+  Update the assistant in iRun settings after upgrading the bundled provider.
   Refresh from the assistant after changes. Stopping sharing blocks new reads but
   does not erase copies already downloaded to iOS.
 
 ## How it works
 
-Android phones and iPhones share the arm64 architecture, so iRun replaces only the kernel:
+Android phones and Apple's devices share the arm64 architecture, so iRun replaces only the
+kernel. iOS is the example here; the other systems run the same way:
 
 - **`ikernel` plays XNU.** Every system call iOS makes is intercepted via `seccomp` and
   answered by `ikernel` (BSD calls, Mach IPC, IOKit, and more).
@@ -98,24 +120,27 @@ The in-app setup guide checks your device automatically. See
 | **Processor** | arm64 with LSE atomics |
 | **Kernel** | Linux 4.19+ without pointer authentication. With it, Linux 5.13+ or a kernel with PAC key control backported (e.g. Android 5.10 GKI). |
 | **Memory** | 6 GB RAM for iOS, 8 GB recommended. Support for 4 GB is experimental. Enable memory expansion if available. |
-| **Free storage** | 50 GB free (less when using a local IPSW file) |
+| **Free storage** | 50 GB free for iOS (less when using a local IPSW file), 24 to 65 GB for [the other systems](#supported-systems) |
 | **GPU** | Android 11 or later and a supported GPU ([KNOWN-ISSUES.md](KNOWN-ISSUES.md#gpu)). Other devices are not supported: iOS starts there only once you choose CPU rendering, which is slow. |
-| **Firmware** | iOS 27.2.1 for iPhone 14, downloaded from Apple's servers during setup (Apple's software, under Apple's license; complying with that license is up to you) |
+| **Firmware** | iOS 27.2.1 for iPhone 14, or [another system's](#supported-systems), downloaded from Apple's servers during setup (Apple's software, under Apple's license; complying with that license is up to you) |
 
 ## Getting started
 
 1. Download the latest `iRun-*.apk` from
    [Releases](https://github.com/Tiany990628/iRun/releases/latest), install it, and open it.
-2. Follow the first-run setup guide:
+2. Choose a system (iOS unless you pick another) and follow the first-run setup guide:
    - **Check device:** checks processor, kernel, memory, storage, and GPU.
    - **Allow processes:** lifts Android's child-process ("phantom process") limit
      (Developer options on Android 13+, ADB on Android 12) and allows background running.
-   - **Get firmware:** downloads the required firmware (~11 GB, resumable) from Apple's
-     servers, or lets you pick a local IPSW file already on your phone.
+   - **Get firmware:** downloads the required firmware (~11 GB for iOS, resumable) from
+     Apple's servers, or lets you pick a firmware file already on your phone.
    - **Prepare:** unpacks and prepares the firmware on the phone (about two minutes).
-3. **Boot iOS.** The first boot takes a few minutes at the Apple logo, like setting up a
+3. **Boot.** The first boot of iOS takes a few minutes at the Apple logo, like setting up a
    newly restored iPhone. Later boots take under a minute and go straight to the Home Screen
-   (there is no lock screen, and the side button does not lock).
+   (there is no lock screen, and the side button does not lock). macOS starts at its login
+   window instead: sign in as `darwin` with the password `darwin`.
+4. **Add another system** (optional) in **Settings → Device**, and switch between the
+   installed ones there. Switching shuts down the one that is running.
 
 ### External keyboards
 
@@ -133,7 +158,7 @@ can follow iOS only when Android exposes them as individually controllable light
 Connect a mouse to Android before or while iOS is running. iOS receives up to eight
 independent mice with relative movement, horizontal and vertical scrolling and up to
 eight buttons when Android delivers the extra buttons as distinct keys. Apps can
-use `GCMouse` directly. iDroid does not draw a cursor or turn clicks into touches.
+use `GCMouse` directly. iRun does not draw a cursor or turn clicks into touches.
 If a typing keyboard also advertises a mouse, its pointer appears only after actual
 movement, a mouse button press or scrolling. Typing alone does not capture the pointer.
 
@@ -149,7 +174,7 @@ Disconnecting one releases its controls without resetting the others. Games use 
 system Game Controller framework. Controller-specific features depend on what Android
 exposes. Player lights and independent motors require support from the controller and
 Android. Nintendo player assignment stays in iOS because Android's Switch LED driver can
-block input across the entire phone. iDroid never opens a light session on these
+block input across the entire phone. iRun never opens a light session on these
 controllers or drives raw brightness LEDs as player indicators. Rumble needs Android
 to expose a controller vibrator. For instance, a Switch-compatible controller can
 provide motion but not vibration on a kernel built without Nintendo force feedback.
@@ -171,7 +196,7 @@ the feedback plug-in. No USB takeover or root is needed.
 
 ### Running in Docker
 
-You can also run iDroid on an `arm64` Linux host (Linux 5.13+) or an Apple Silicon Mac
+You can also run iOS with iRun on an `arm64` Linux host (Linux 5.13+) or an Apple Silicon Mac
 (via OrbStack, Docker Desktop, or Colima) with at least 8 GB of RAM available to Docker
 (on macOS, allocate at least 8 GB to the Docker VM) and ~40 GB free disk:
 
@@ -206,6 +231,7 @@ Want to build iRun from source, inspect how it works, or contribute?
 | --- | --- |
 | [docs/building.md](docs/building.md) | Building from source, deploying from a computer, and host-side firmware setup |
 | [docs/development.md](docs/development.md) | Running tests, `ikernel` options, remote panel/audio tools, and debugging |
+| [docs/tvos.md](docs/tvos.md), [docs/homeview.md](docs/homeview.md) | Using the Apple TV and HomeView systems, and how their firmware is prepared |
 | [docs/architecture.md](docs/architecture.md) | System internals, Android app details, host links, and repository layout |
 | [gpu/README.md](gpu/README.md) | Hardware rendering, GPU build, tests, and frame-rate benchmarks |
 | [docs/gpu/README.md](docs/gpu/README.md) | GPU engineering notes and driver workarounds |
@@ -215,7 +241,8 @@ Want to build iRun from source, inspect how it works, or contribute?
 ## Legal
 
 iRun is an independent project, not affiliated with or endorsed by Apple or Google.
-iOS and iPhone are trademarks of Apple Inc.; Android is a trademark of Google LLC.
+iOS, iPhone, iPad, iPadOS, Mac, macOS, Apple Watch, watchOS, Apple TV and tvOS are trademarks
+of Apple Inc.; Android is a trademark of Google LLC.
 
 This repository contains no firmware and no code of Apple's. `kernel/gen/` holds names of
 system calls and MIG routines taken from the tables in Apple's open-source XNU;

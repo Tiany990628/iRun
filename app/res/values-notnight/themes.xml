@@ -19,4 +19,7 @@
         <item name="android:windowAnimationStyle">@style/Animation.Irun.Activity</item>
         <item name="android:alertDialogTheme">@style/Irun.Dialog</item>
     </style>
+
+    <!-- Fallback alias on API < 31 where Monet wallpaper colors are unavailable. -->
+    <style name="Theme.Irun.Monet" parent="@style/Theme.Irun" />
 </resources>
