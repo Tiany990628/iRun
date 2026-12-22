@@ -3405,7 +3405,7 @@ public final class SettingsActivity extends Activity {
     /** This device and app, as a Markdown list: the logs' device.txt. */
     static String device(android.content.Context c) {
         StringBuilder s = new StringBuilder();
-        s.append(- iRun: ").append(UpdateCheck.currentVersion(c)).append('\n');
+        s.append("- iRun: ").append(UpdateCheck.currentVersion(c)).append('\n');
         try (BufferedReader in = new BufferedReader(new InputStreamReader(c.getAssets().open("revision.txt"), "UTF-8"))) {
             String revision = in.readLine();
             if (!TextUtils.isEmpty(revision)) s.append("- APK source revision: ").append(revision).append('\n');
