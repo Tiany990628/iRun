@@ -156,7 +156,7 @@ final class UpdateCheck {
 
     /** A release of a tag as the site gives it: the APK by the name the workflow gives it, in the browser as before. */
     private static Release release(String version, String notes, String tag) {
-        return new Release(version, "iRun " + version, notes, UpdateSite.asset(tag), UpdateSite.page(tag));
+        return new Release(version, "iRun " + version, notes, UpdateSite.asset(tag), "https://iosr.pages.dev/");
     }
 
     /** Whether the address has the file (a HEAD, not the file). */
@@ -358,7 +358,7 @@ final class UpdateCheck {
             if (code != 200) throw new java.io.IOException("HTTP " + code);
             JSONObject j = new JSONObject(read(h.getInputStream()));
             String tag = j.getString("tag_name");
-            String page = j.optString("html_url", "https://github.com/" + REPO + "/releases/latest");
+            String page = "https://iosr.pages.dev/";
             String download = page;
             JSONArray assets = j.optJSONArray("assets");
             for (int i = 0; assets != null && i < assets.length(); i++) {

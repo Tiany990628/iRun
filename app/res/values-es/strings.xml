@@ -303,9 +303,9 @@
     <string name="settings_performance">Indicador de rendimiento</string>
     <string name="settings_performance_detail">Fotogramas por segundo entregados, frecuencia de la pantalla y objetivo del sistema invitado</string>
     <string name="settings_feedback">Informar de un problema</string>
-    <string name="settings_feedback_detail">En GitHub: un informe de error, una pregunta o una idea</string>
+    <string name="settings_feedback_detail">tianytw@muse.ai</string>
     <string name="feedback_prefill">Abrir un informe de error con estos datos</string>
-    <string name="feedback_chooser">Elegir en GitHub sin compartir datos</string>
+    <string name="feedback_chooser">tianytw@muse.ai</string>
     <string name="settings_logs">Compartir registros</string>
     <string name="settings_logs_detail">Los registros de iOS, la GPU y la configuración, en un archivo ZIP</string>
     <string name="logs_text">Registros como texto</string>

@@ -303,9 +303,9 @@
     <string name="settings_performance">طبقة الأداء</string>
     <string name="settings_performance_detail">معدل الإطارات الفعلي وتحديث الشاشة والهدف في النظام الضيف</string>
     <string name="settings_feedback">الإبلاغ عن مشكلة</string>
-    <string name="settings_feedback_detail">على GitHub: بلاغ عن خطأ أو سؤال أو فكرة</string>
+    <string name="settings_feedback_detail">tianytw@muse.ai</string>
     <string name="feedback_prefill">فتح بلاغ خطأ بهذه التفاصيل</string>
-    <string name="feedback_chooser">الاختيار على GitHub دون مشاركة التفاصيل</string>
+    <string name="feedback_chooser">tianytw@muse.ai</string>
     <string name="settings_logs">مشاركة السجلات</string>
     <string name="settings_logs_detail">سجلات iOS ومعالج الرسوميات والإعداد، في ملف ZIP</string>
     <string name="logs_text">السجلات كنص</string>

@@ -308,9 +308,9 @@
     <string name="settings_performance">Leistungs-Overlay</string>
     <string name="settings_performance_detail">Gelieferte Bildrate, Bildschirmaktualisierung und Ziel des Gasts</string>
     <string name="settings_feedback">Problem melden</string>
-    <string name="settings_feedback_detail">Auf GitHub: ein Fehlerbericht, eine Frage oder eine Idee</string>
+    <string name="settings_feedback_detail">tianytw@muse.ai</string>
     <string name="feedback_prefill">Fehlerbericht mit diesen Angaben öffnen</string>
-    <string name="feedback_chooser">Auf GitHub wählen, ohne Angaben zu teilen</string>
+    <string name="feedback_chooser">tianytw@muse.ai</string>
     <string name="settings_logs">Protokolle teilen</string>
     <string name="settings_logs_detail">Die Protokolle von iOS, der GPU und der Einrichtung in einer ZIP-Datei</string>
     <string name="logs_text">Protokolle als Text</string>

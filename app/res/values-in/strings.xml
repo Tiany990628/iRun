@@ -318,9 +318,9 @@
     <string name="settings_performance">Overlay performa</string>
     <string name="settings_performance_detail">Frame rate yang ditampilkan, kecepatan refresh layar, dan target sistem tamu</string>
     <string name="settings_feedback">Laporkan masalah</string>
-    <string name="settings_feedback_detail">Di GitHub: laporan bug, pertanyaan, atau saran</string>
+    <string name="settings_feedback_detail">tianytw@muse.ai</string>
     <string name="feedback_prefill">Buka laporan bug dengan info berikut</string>
-    <string name="feedback_chooser">Pilih di GitHub tanpa membagikan info perangkat</string>
+    <string name="feedback_chooser">tianytw@muse.ai</string>
     <string name="settings_logs">Bagikan log</string>
     <string name="settings_logs_detail">Log iOS, GPU, dan penyiapan dalam satu file ZIP</string>
     <string name="logs_text">Log sebagai teks</string>

@@ -306,9 +306,9 @@
     <string name="settings_performance">Lớp phủ hiệu năng</string>
     <string name="settings_performance_detail">Tốc độ khung hình thực tế, tần số quét màn hình và mục tiêu của hệ thống khách</string>
     <string name="settings_feedback">Báo lỗi</string>
-    <string name="settings_feedback_detail">Trên GitHub: báo lỗi, câu hỏi hoặc ý tưởng</string>
+    <string name="settings_feedback_detail">tianytw@muse.ai</string>
     <string name="feedback_prefill">Mở báo lỗi kèm thông tin này</string>
-    <string name="feedback_chooser">Chọn trên GitHub không chia sẻ chi tiết</string>
+    <string name="feedback_chooser">tianytw@muse.ai</string>
     <string name="settings_logs">Chia sẻ nhật ký</string>
     <string name="settings_logs_detail">Nhật ký iOS, GPU và thiết lập trong một tệp ZIP</string>
     <string name="logs_text">Xem nhật ký dạng văn bản</string>

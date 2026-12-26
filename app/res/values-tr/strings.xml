@@ -309,9 +309,9 @@
     <string name="settings_performance">Performans katmanı</string>
     <string name="settings_performance_detail">Teslim edilen kare hızı, ekran yenileme hızı ve konuk hedefi</string>
     <string name="settings_feedback">Sorun bildir</string>
-    <string name="settings_feedback_detail">GitHub\'da: hata raporu, soru veya fikir</string>
+    <string name="settings_feedback_detail">tianytw@muse.ai</string>
     <string name="feedback_prefill">Bu ayrıntılarla hata raporunu aç</string>
-    <string name="feedback_chooser">Ayrıntıları paylaşmadan GitHub\'da seçim yap</string>
+    <string name="feedback_chooser">tianytw@muse.ai</string>
     <string name="settings_logs">Günlükleri paylaş</string>
     <string name="settings_logs_detail">iOS\'un, GPU\'nun ve kurulumun günlükleri, bir ZIP dosyasında</string>
     <string name="logs_text">Metin olarak günlükler</string>

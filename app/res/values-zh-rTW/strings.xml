@@ -129,7 +129,7 @@
     <string name="settings_version">版本 %1$s</string>
     <string name="settings_update">檢查更新</string>
     <string name="settings_feedback">反饋問題</string>
-    <string name="settings_feedback_detail">在 GitHub 上提交：問題報告、提問或建議</string>
+    <string name="settings_feedback_detail">tianytw@muse.ai</string>
     <string name="settings_logs">分享日誌</string>
     <string name="settings_logs_detail">iOS、GPU 和安裝過程的日誌，打包成 ZIP 文件</string>
     <string name="logs_collecting">正在收集日誌…</string>
@@ -607,7 +607,7 @@
     <string name="settings_mac_top_handle">頂部捷徑下拉把手</string>
     <string name="settings_mac_top_handle_detail">在選單列頂部中央顯示下拉捷徑列的把手。若同時隱藏此把手與浮動鍵盤按鈕，需在設定中重新開啟其中一個才能開啟螢幕鍵盤。</string>
     <string name="feedback_prefill">使用以下資訊開啟問題表單</string>
-    <string name="feedback_chooser">不分享裝置資訊，前往 GitHub 選擇</string>
+    <string name="feedback_chooser">tianytw@muse.ai</string>
     <string name="logs_text">文字日誌</string>
     <string name="logs_text_detail">若 ZIP 上傳失敗，可預覽裝置資訊和日誌片段。分享前請刪除個人資訊。</string>
     <string name="settings_sileo">Sileo 與 rootless 環境</string>

@@ -303,9 +303,9 @@
     <string name="settings_performance">Оверлей производительности</string>
     <string name="settings_performance_detail">Частота кадров, частота обновления экрана и цель гостевой системы</string>
     <string name="settings_feedback">Сообщить о проблеме</string>
-    <string name="settings_feedback_detail">На GitHub: сообщение об ошибке, вопрос или идея</string>
+    <string name="settings_feedback_detail">tianytw@muse.ai</string>
     <string name="feedback_prefill">Открыть сообщение об ошибке с этими данными</string>
-    <string name="feedback_chooser">Выбрать на GitHub без передачи данных</string>
+    <string name="feedback_chooser">tianytw@muse.ai</string>
     <string name="settings_logs">Отправить журналы</string>
     <string name="settings_logs_detail">Журналы iOS, GPU и установки в ZIP-файле</string>
     <string name="logs_text">Журналы как текст</string>

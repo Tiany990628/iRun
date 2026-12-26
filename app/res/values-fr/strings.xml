@@ -301,9 +301,9 @@
     <string name="settings_performance">Superposition de performances</string>
     <string name="settings_performance_detail">Fréquence d’images livrée, rafraîchissement de l’écran et cible de l’invité</string>
     <string name="settings_feedback">Signaler un problème</string>
-    <string name="settings_feedback_detail">Sur GitHub : un rapport de bug, une question ou une idée</string>
+    <string name="settings_feedback_detail">tianytw@muse.ai</string>
     <string name="feedback_prefill">Ouvrir le rapport de bug avec ces détails</string>
-    <string name="feedback_chooser">Choisir sur GitHub sans partager de détails</string>
+    <string name="feedback_chooser">tianytw@muse.ai</string>
     <string name="settings_logs">Partager les journaux</string>
     <string name="settings_logs_detail">Les journaux d’iOS, du GPU et de la configuration, dans un fichier ZIP</string>
     <string name="logs_text">Journaux en texte</string>

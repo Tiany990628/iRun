@@ -41,8 +41,8 @@ import java.util.List;
 
 /**
  * The app's settings: what the launcher's shortcut opens (a long press on the app's icon,
- * res/xml/shortcuts.xml). Checking for a new version (UpdateCheck), reporting a problem on
- * GitHub, about the app, and the licenses. A task of its
+ * res/xml/shortcuts.xml). Checking for a new version (UpdateCheck), reporting a problem by
+ * email, about the app, and the licenses. A task of its
  * own (AndroidManifest.xml), so that opening it leaves iOS's where it is.
  */
 public final class SettingsActivity extends Activity {
@@ -51,7 +51,8 @@ public final class SettingsActivity extends Activity {
     private Ui ui;
     private int WHITE, GREY, GREEN, RED;  // the palette (Ui), under the names the code reads
     static final String SITE = "https://iosr.pages.dev";
-    static final String SOURCE = "https://github.com/" + UpdateCheck.REPO;
+    static final String SOURCE = SITE;
+    static final String FEEDBACK_MAIL = "tianytw@muse.ai";
 
     private static final String EXTRA_PAGE = "page";
     private static final String EXTRA_FOCUS = "focus";
@@ -3131,8 +3132,8 @@ public final class SettingsActivity extends Activity {
         paragraph(getString(R.string.about_body));
         g = group(null);
         row(g, getString(R.string.about_site), "iosr.pages.dev", v -> UpdateCheck.open(this, SITE));
-        row(g, getString(R.string.about_source), "github.com/" + UpdateCheck.REPO, v -> UpdateCheck.open(this, SOURCE));
-        row(g, getString(R.string.about_releases), null, v -> UpdateCheck.open(this, SOURCE + "/releases"));
+        row(g, getString(R.string.about_source), "iosr.pages.dev", v -> UpdateCheck.open(this, SOURCE));
+        row(g, getString(R.string.about_releases), "iosr.pages.dev", v -> UpdateCheck.open(this, SITE));
         row(g, getString(R.string.settings_licenses), null, v -> go(Page.LICENSES));
         paragraph(getString(R.string.about_firmware));
         paragraph(getString(R.string.about_trademark));
@@ -3386,18 +3387,18 @@ public final class SettingsActivity extends Activity {
         String phone = Build.MANUFACTURER + " " + Build.MODEL + ", " + soc
                 + ", Android " + Build.VERSION.RELEASE;
         String version = version();
-        // Show exactly what goes in the URL before leaving the app. Keep the chooser
-        // for questions, ideas and reports without device details.
+        // Bug reports, questions and ideas go by email to the iRun mailbox.
+        // Show exactly what goes in the mail before leaving the app.
         String[] choices = {getString(R.string.feedback_prefill) + "\n" + version + " · " + phone,
                 getString(R.string.feedback_chooser)};
         Dialogs.builder(this).setTitle(R.string.settings_feedback)
                 .setItems(choices, (dialog, which) -> {
-                    // Use the field ids in bug.yml. A body parameter bypasses the required form.
-                    String url = which == 0 ? android.net.Uri.parse(SOURCE + "/issues/new").buildUpon()
-                            .appendQueryParameter("template", "bug.yml")
-                            .appendQueryParameter("version", version)
-                            .appendQueryParameter("device", phone).build().toString()
-                            : SOURCE + "/issues/new/choose";
+                    String body = which == 0
+                            ? "iRun " + version + "\n" + phone + "\n\n"
+                            : "";
+                    String url = "mailto:" + FEEDBACK_MAIL
+                            + "?subject=" + android.net.Uri.encode("iRun bug report " + version)
+                            + "&body=" + android.net.Uri.encode(body);
                     UpdateCheck.open(this, url);
                 }).setNegativeButton(android.R.string.cancel, null).show();
     }
