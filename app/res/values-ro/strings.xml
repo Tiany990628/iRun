@@ -185,14 +185,6 @@
     <string name="ipa_phone_only">Aplicațiile se instalează pe iPhone sau iPad: comută mai întâi la unul dintre ele în Setări.</string>
     <string name="ipa_read_failed">Nu s-a putut citi %1$s.</string>
 
-    <string name="homeview_zoom_guest">Trimite gesturile cu două degete către HomeView</string>
-    <string name="homeview_zoom_panel">Folosește două degete pentru a mări ecranul HomeView</string>
-    <string name="pad_zoom_guest">Folosește două degete în iPadOS</string>
-    <string name="pad_zoom_panel">Folosește două degete pentru a mări ecranul iPad</string>
-    <string name="settings_pad_zoom">Zoom panou</string>
-    <string name="settings_pad_zoom_on">Două degete măresc și deplasează ecranul iPad. Dezactivează pentru a trimite ciupirile către iPadOS</string>
-    <string name="settings_pad_zoom_off">Două degete merg în iPadOS ca gest de ciupire. Activează pentru a mări și deplasa ecranul iPad</string>
-
     <string name="local_open">Deschide IPSW local</string>
     <string name="local_install">Se pregătește din IPSW local</string>
     <string name="local_cancel">Anulează pregătirea</string>
@@ -205,9 +197,6 @@
     <string name="settings_search_empty">Nicio setare potrivită</string>
     <string name="settings_version">Versiunea %1$s</string>
     <string name="settings_update">Verifică actualizările</string>
-    <string name="settings_beta">Versiuni beta</string>
-    <string name="settings_beta_detail">Oferă și versiuni din cel mai recent cod, construite la fiecare modificare</string>
-    <string name="settings_beta_note">Versiunile beta sunt publicate fără a fi testate. Dacă dezactivezi opțiunea, versiunea instalată rămâne până la următoarea lansare: Android nu instalează o versiune mai veche peste una mai nouă.</string>
     <string name="settings_language">Limbă</string>
     <string name="settings_language_app">Limba aplicației</string>
     <string name="settings_language_system">Prestabilită de sistem</string>
@@ -362,7 +351,6 @@
 
     <!-- New versions (UpdateCheck). -->
     <string name="update_title">iRun %1$s este disponibil (versiunea instalată: %2$s)</string>
-    <string name="update_title_beta">Versiunea beta %1$s este disponibilă (versiunea instalată: %2$s)</string>
     <string name="update_no_notes">Această versiune nu are note.</string>
     <string name="update_download">Descarcă</string>
     <string name="update_later">Mai târziu</string>

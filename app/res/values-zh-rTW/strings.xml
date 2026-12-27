@@ -759,20 +759,12 @@
     <string name="battery_skip_confirm">仍然繼續</string>
     <string name="battery_dont_ask">不再提醒</string>
     <string name="battery_settings_banner_detail">點按關閉電池最佳化，避免切回卡頓、回應緩慢或 iOS 被結束重啟。</string>
-
-    <string name="pad_zoom_guest">將雙指手勢交給 iPadOS</string>
-    <string name="pad_zoom_panel">用雙指縮放 iPad 螢幕</string>
-    <string name="settings_pad_zoom">面板縮放</string>
-    <string name="settings_pad_zoom_on">用雙指縮放及平移 iPad 螢幕。關閉後將捏合手勢交給 iPadOS</string>
-    <string name="settings_pad_zoom_off">雙指作為捏合手勢交給 iPadOS。開啟後可縮放及平移 iPad 螢幕</string>
     <string name="settings_background_audio">背景播放</string>
     <string name="settings_background_audio_detail">離開 iRun 或鎖定螢幕後，iOS 會繼續播放聲音，並可用通知與耳機控制。</string>
     <string name="media_play">播放</string>
     <string name="media_pause">暫停</string>
     <string name="media_next">下一首</string>
     <string name="media_previous">上一首</string>
-    <string name="homeview_zoom_guest">將雙指手勢傳送給 HomeView</string>
-    <string name="homeview_zoom_panel">使用雙指縮放 HomeView 畫面</string>
     <string name="settings_mac_orientation">顯示方向</string>
     <string name="settings_mac_orientation_landscape">橫向</string>
     <string name="settings_mac_orientation_portrait">直向</string>

@@ -184,8 +184,6 @@
     <string name="ipa_no_space">Penyimpanan tidak cukup: diperlukan %1$s, tersedia %2$s.</string>
     <string name="ipa_phone_only">Aplikasi hanya dapat diinstal di iPhone atau iPad: beralih dulu ke salah satunya di Pengaturan.</string>
     <string name="ipa_read_failed">Tidak dapat membaca %1$s.</string>
-    <string name="homeview_zoom_guest">Teruskan gestur dua jari ke HomeView</string>
-    <string name="homeview_zoom_panel">Gunakan dua jari untuk memperbesar layar HomeView</string>
 
 
     <string name="local_open">Buka IPSW lokal</string>

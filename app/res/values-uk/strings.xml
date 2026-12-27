@@ -185,14 +185,6 @@
     <string name="ipa_phone_only">Застосунки встановлюються на iPhone або iPad: спочатку перемкніться на один із них у Налаштуваннях.</string>
     <string name="ipa_read_failed">Не вдалося прочитати %1$s.</string>
 
-    <string name="homeview_zoom_guest">Надсилати жести двома пальцями до HomeView</string>
-    <string name="homeview_zoom_panel">Масштабувати екран HomeView двома пальцями</string>
-    <string name="pad_zoom_guest">Використовувати два пальці в iPadOS</string>
-    <string name="pad_zoom_panel">Масштабувати екран iPad двома пальцями</string>
-    <string name="settings_pad_zoom">Масштабування панелі</string>
-    <string name="settings_pad_zoom_on">Два пальці масштабують і панорамують екран iPad. Вимкніть, щоб передавати щипки до iPadOS</string>
-    <string name="settings_pad_zoom_off">Два пальці передаються в iPadOS як щипок. Увімкніть, щоб масштабувати й панорамувати екран iPad</string>
-
     <string name="local_open">Відкрити локальний IPSW</string>
     <string name="local_install">Підготовка з локального IPSW</string>
     <string name="local_cancel">Скасувати підготовку</string>
@@ -205,9 +197,6 @@
     <string name="settings_search_empty">Немає відповідних налаштувань</string>
     <string name="settings_version">Версія %1$s</string>
     <string name="settings_update">Перевірити оновлення</string>
-    <string name="settings_beta">Бета-збірки</string>
-    <string name="settings_beta_detail">Також пропонувати збірки найновішого коду, створені після кожної зміни</string>
-    <string name="settings_beta_note">Бета-збірки публікуються без тестування. Якщо вимкнути цей параметр, установлена версія залишиться до наступного випуску: Android не встановлює старішу версію поверх новішої.</string>
     <string name="settings_language">Мова</string>
     <string name="settings_language_app">Мова застосунку</string>
     <string name="settings_language_system">Системна</string>
@@ -356,7 +345,6 @@
 
     <!-- New versions (UpdateCheck). -->
     <string name="update_title">Доступний iRun %1$s (установлено %2$s)</string>
-    <string name="update_title_beta">Доступна бета-збірка %1$s (установлено %2$s)</string>
     <string name="update_no_notes">Цей випуск не містить приміток.</string>
     <string name="update_download">Завантажити</string>
     <string name="update_later">Пізніше</string>

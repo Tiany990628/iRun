@@ -185,14 +185,6 @@
     <string name="ipa_phone_only">Aplikasi dipasang pada iPhone atau iPad: tukar kepada salah satu dalam Tetapan terlebih dahulu.</string>
     <string name="ipa_read_failed">Tidak dapat membaca %1$s.</string>
 
-    <string name="homeview_zoom_guest">Hantar gerak isyarat dua jari ke HomeView</string>
-    <string name="homeview_zoom_panel">Guna dua jari untuk mengezum skrin HomeView</string>
-    <string name="pad_zoom_guest">Guna dua jari dalam iPadOS</string>
-    <string name="pad_zoom_panel">Guna dua jari untuk mengezum skrin iPad</string>
-    <string name="settings_pad_zoom">Zum panel</string>
-    <string name="settings_pad_zoom_on">Dua jari mengezum dan menyorot skrin iPad. Matikan untuk memberikan cubitan kepada iPadOS sebagai ganti</string>
-    <string name="settings_pad_zoom_off">Dua jari dihantar ke iPadOS sebagai cubitan. Hidupkan untuk mengezum dan menyorot skrin iPad</string>
-
     <string name="local_open">Buka IPSW tempatan</string>
     <string name="local_install">Menyediakan daripada IPSW tempatan</string>
     <string name="local_cancel">Batalkan penyediaan</string>
@@ -205,9 +197,6 @@
 <string name="settings_search_empty">Tiada tetapan yang sepadan</string>
     <string name="settings_version">Versi %1$s</string>
     <string name="settings_update">Semak kemas kini</string>
-    <string name="settings_beta">Binaan beta</string>
-    <string name="settings_beta_detail">Turut tawarkan binaan kod terkini, dibuat pada setiap perubahan</string>
-    <string name="settings_beta_note">Binaan beta diterbitkan tanpa diuji. Apabila dimatikan, versi yang dipasang kekal sehingga keluaran seterusnya: Android tidak memasang versi lebih lama di atas versi lebih baharu.</string>
     <string name="settings_language">Bahasa</string>
     <string name="settings_language_app">Bahasa aplikasi</string>
     <string name="settings_language_system">Lalai sistem</string>
@@ -356,7 +345,6 @@
 
     <!-- New versions (UpdateCheck). -->
     <string name="update_title">iRun %1$s tersedia (ini ialah %2$s)</string>
-    <string name="update_title_beta">Binaan beta %1$s tersedia (ini ialah %2$s)</string>
     <string name="update_no_notes">Keluaran ini tiada nota.</string>
     <string name="update_download">Muat turun</string>
     <string name="update_later">Kemudian</string>

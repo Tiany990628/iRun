@@ -184,14 +184,6 @@
     <string name="ipa_phone_only">Aplikacje są instalowane na iPhonie lub iPadzie: najpierw przełącz się na jeden z nich w Ustawieniach.</string>
     <string name="ipa_read_failed">Nie udało się odczytać %1$s.</string>
 
-    <string name="homeview_zoom_guest">Wysyłaj gesty dwóch palców do HomeView</string>
-    <string name="homeview_zoom_panel">Użyj dwóch palców, aby powiększyć ekran HomeView</string>
-    <string name="pad_zoom_guest">Używaj dwóch palców w iPadOS</string>
-    <string name="pad_zoom_panel">Użyj dwóch palców, aby powiększyć ekran iPada</string>
-    <string name="settings_pad_zoom">Powiększanie panelu</string>
-    <string name="settings_pad_zoom_on">Dwa palce powiększają i przesuwają ekran iPada. Wyłącz, aby przekazywać uszczypnięcia do iPadOS</string>
-    <string name="settings_pad_zoom_off">Dwa palce trafiają do iPadOS jako uszczypnięcie. Włącz, aby powiększać i przesuwać ekran iPada</string>
-
     <string name="local_open">Otwórz lokalny IPSW</string>
     <string name="local_install">Przygotowywanie z lokalnego IPSW</string>
     <string name="local_cancel">Anuluj przygotowywanie</string>
@@ -203,9 +195,6 @@
     <string name="settings_search_empty">Brak pasujących ustawień</string>
     <string name="settings_version">Wersja %1$s</string>
     <string name="settings_update">Sprawdź aktualizacje</string>
-    <string name="settings_beta">Kompilacje beta</string>
-    <string name="settings_beta_detail">Oferuj również kompilacje z najnowszego kodu, tworzone przy każdej zmianie</string>
-    <string name="settings_beta_note">Kompilacje beta są publikowane bez testów. Po wyłączeniu zainstalowana wersja pozostaje do następnego wydania: Android nie instaluje starszej wersji na nowszą.</string>
     <string name="settings_language">Język</string>
     <string name="settings_language_app">Język aplikacji</string>
     <string name="settings_language_system">Domyślny systemowy</string>
@@ -354,7 +343,6 @@
 
     <!-- New versions (UpdateCheck). -->
     <string name="update_title">Dostępny jest iRun %1$s (obecna wersja: %2$s)</string>
-    <string name="update_title_beta">Dostępna jest kompilacja beta %1$s (obecna wersja: %2$s)</string>
     <string name="update_no_notes">To wydanie nie zawiera opisu zmian.</string>
     <string name="update_download">Pobierz</string>
     <string name="update_later">Później</string>

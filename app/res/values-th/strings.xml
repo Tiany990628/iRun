@@ -185,14 +185,6 @@
     <string name="ipa_phone_only">แอปจะถูกติดตั้งบน iPhone หรือ iPad: โปรดสลับไปใช้อุปกรณ์ใดอุปกรณ์หนึ่งในการตั้งค่าก่อน</string>
     <string name="ipa_read_failed">ไม่สามารถอ่าน %1$s ได้</string>
 
-    <string name="homeview_zoom_guest">ส่งท่าทางสองนิ้วไปยัง HomeView</string>
-    <string name="homeview_zoom_panel">ใช้สองนิ้วเพื่อซูมหน้าจอ HomeView</string>
-    <string name="pad_zoom_guest">ใช้สองนิ้วใน iPadOS</string>
-    <string name="pad_zoom_panel">ใช้สองนิ้วเพื่อซูมหน้าจอ iPad</string>
-    <string name="settings_pad_zoom">การซูมแผง</string>
-    <string name="settings_pad_zoom_on">ใช้สองนิ้วเพื่อซูมและเลื่อนหน้าจอ iPad ปิดเพื่อส่งท่าทางบีบนิ้วไปยัง iPadOS แทน</string>
-    <string name="settings_pad_zoom_off">ท่าทางสองนิ้วจะถูกส่งไปยัง iPadOS เป็นการบีบนิ้ว เปิดเพื่อซูมและเลื่อนหน้าจอ iPad</string>
-
     <string name="local_open">เปิดไฟล์ IPSW ในเครื่อง</string>
     <string name="local_install">กำลังเตรียมจากไฟล์ IPSW ในเครื่อง</string>
     <string name="local_cancel">ยกเลิกการเตรียม</string>
@@ -205,9 +197,6 @@
     <string name="settings_search_empty">ไม่พบการตั้งค่าที่ตรงกัน</string>
     <string name="settings_version">เวอร์ชัน %1$s</string>
     <string name="settings_update">ตรวจสอบการอัปเดต</string>
-    <string name="settings_beta">บิลด์เบต้า</string>
-    <string name="settings_beta_detail">นำเสนอบิลด์จากโค้ดล่าสุดที่สร้างขึ้นในทุกการเปลี่ยนแปลงด้วย</string>
-    <string name="settings_beta_note">บิลด์เบต้าเผยแพร่โดยไม่ได้รับการทดสอบ เมื่อปิดใช้งาน เวอร์ชันที่ติดตั้งอยู่จะยังคงอยู่จนกว่าจะมีรุ่นถัดไป: Android ไม่อนุญาตให้ติดตั้งเวอร์ชันเก่าทับเวอร์ชันใหม่กว่า</string>
     <string name="settings_language">ภาษา</string>
     <string name="settings_language_app">ภาษาของแอป</string>
     <string name="settings_language_system">ค่าเริ่มต้นของระบบ</string>
@@ -356,7 +345,6 @@
 
     <!-- New versions (UpdateCheck). -->
     <string name="update_title">มี iRun %1$s ให้ใช้งาน (เวอร์ชันนี้คือ %2$s)</string>
-    <string name="update_title_beta">มีบิลด์เบต้า %1$s ให้ใช้งาน (เวอร์ชันนี้คือ %2$s)</string>
     <string name="update_no_notes">รีลีสนี้ไม่มีบันทึกประจำรุ่น</string>
     <string name="update_download">ดาวน์โหลด</string>
     <string name="update_later">ภายหลัง</string>

@@ -182,14 +182,6 @@
     <string name="ipa_phone_only">Ini-install ang mga app sa iPhone o iPad: lumipat muna sa isa sa mga ito sa Mga Setting.</string>
     <string name="ipa_read_failed">Hindi mabasa ang %1$s.</string>
 
-    <string name="homeview_zoom_guest">Ipadala ang mga dalawang-daliring galaw sa HomeView</string>
-    <string name="homeview_zoom_panel">Gumamit ng dalawang daliri upang i-zoom ang screen ng HomeView</string>
-    <string name="pad_zoom_guest">Gumamit ng dalawang daliri sa iPadOS</string>
-    <string name="pad_zoom_panel">Gumamit ng dalawang daliri upang i-zoom ang screen ng iPad</string>
-    <string name="settings_pad_zoom">Pag-zoom ng panel</string>
-    <string name="settings_pad_zoom_on">Inizo-zoom at ipa-pan ng dalawang daliri ang screen ng iPad. I-off upang ibigay na lang ang pinch sa iPadOS</string>
-    <string name="settings_pad_zoom_off">Pumupunta ang dalawang daliri sa iPadOS bilang pinch. I-on upang i-zoom at i-pan ang screen ng iPad</string>
-
     <string name="local_open">Buksan ang lokal na IPSW</string>
     <string name="local_install">Inihahanda mula sa lokal na IPSW</string>
     <string name="local_cancel">Kanselahin ang paghahanda</string>
@@ -200,9 +192,6 @@
     <string name="settings_search_empty">Walang tumutugmang setting</string>
     <string name="settings_version">Bersyon %1$s</string>
     <string name="settings_update">Suriin kung may mga update</string>
-    <string name="settings_beta">Mga beta build</string>
-    <string name="settings_beta_detail">Mag-alok din ng mga build ng pinakabagong code, na ginagawa sa bawat pagbabago</string>
-    <string name="settings_beta_note">Ang mga beta build ay inilalathala nang hindi nasusubukan. Kapag naka-off, mananatili ang naka-install hanggang sa susunod na release: hindi nag-i-install ang Android ng mas lumang bersyon sa ibabaw ng mas bago.</string>
     <string name="settings_language">Wika</string>
     <string name="settings_language_app">Wika ng app</string>
     <string name="settings_language_system">Default ng system</string>
@@ -350,7 +339,6 @@
     <string name="licenses_missing">Walang %1$s ang build na ito.</string>
 
     <string name="update_title">Magagamit na ang iRun %1$s (ito ay %2$s)</string>
-    <string name="update_title_beta">Magagamit na ang beta build %1$s (ito ay %2$s)</string>
     <string name="update_no_notes">Walang tala ang release na ito.</string>
     <string name="update_download">I-download</string>
     <string name="update_later">Mamaya</string>

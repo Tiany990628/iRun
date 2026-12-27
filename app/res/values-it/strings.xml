@@ -177,12 +177,6 @@
     <string name="ipa_phone_only">Le app si installano su iPhone o iPad: passa prima a uno dei due nelle Impostazioni.</string>
     <string name="ipa_read_failed">Impossibile leggere %1$s.</string>
 
-    <string name="pad_zoom_guest">Usa due dita in iPadOS</string>
-    <string name="pad_zoom_panel">Usa due dita per lo zoom dello schermo iPad</string>
-    <string name="settings_pad_zoom">Zoom del pannello</string>
-    <string name="settings_pad_zoom_on">Due dita fanno zoom e spostano lo schermo iPad. Disattiva per dare i pizzichi a iPadOS</string>
-    <string name="settings_pad_zoom_off">Due dita vanno a iPadOS come pizzico. Attiva per zoom e spostamento dello schermo iPad</string>
-
     <string name="local_open">Apri IPSW locale</string>
     <string name="local_install">Preparazione da IPSW locale</string>
     <string name="local_cancel">Annulla preparazione</string>
@@ -195,9 +189,6 @@
 <string name="settings_search_empty">Nessuna impostazione corrispondente</string>
     <string name="settings_version">Versione %1$s</string>
     <string name="settings_update">Controlla aggiornamenti</string>
-    <string name="settings_beta">Versioni beta</string>
-    <string name="settings_beta_detail">Offri anche versioni del codice più recente, create a ogni modifica</string>
-    <string name="settings_beta_note">Le versioni beta vengono pubblicate senza essere testate. Se disattivate, quella installata resta fino alla versione successiva: Android non installa una versione più vecchia sopra una più nuova.</string>
     <string name="settings_language">Lingua</string>
     <string name="settings_language_app">Lingua dell’app</string>
     <string name="settings_language_system">Predefinita del sistema</string>
@@ -335,7 +326,6 @@
 
     <!-- New versions (UpdateCheck). -->
     <string name="update_title">iRun %1$s è disponibile (questa è %2$s)</string>
-    <string name="update_title_beta">La versione beta %1$s è disponibile (questa è %2$s)</string>
     <string name="update_no_notes">Questa versione non ha note.</string>
     <string name="update_download">Scarica</string>
     <string name="update_later">Dopo</string>
@@ -418,8 +408,6 @@
     <string name="phantom_step_skip">Salta se già visibile</string>
     <string name="phantom_step_done">Fatto</string>
     <string name="phantom_other_way">Non vedi l’interruttore, o lo hai già fatto da computer?</string>
-    <string name="homeview_zoom_guest">Invia gesti a due dita a HomeView</string>
-    <string name="homeview_zoom_panel">Usa due dita per ingrandire lo schermo di HomeView</string>
     <string name="settings_color_style">Colore dinamico</string>
     <string name="settings_color_style_detail">Usa i colori dello sfondo (Monet) invece del verde predefinito</string>
     <string name="settings_bottom_room">Spazio per il gesto inferiore di Android</string>

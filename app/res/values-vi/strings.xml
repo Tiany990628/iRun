@@ -412,8 +412,6 @@
     <string name="settings_priv_status_shizuku_root">Đang hoạt động (Shizuku Root)</string>
     <string name="settings_priv_status_shizuku_adb">Đang hoạt động (Shizuku ADB)</string>
     <string name="settings_priv_status_waiting">%1$s · Chạm để kết nối hoặc đổi chế độ</string>
-    <string name="homeview_zoom_guest">Gửi cử chỉ hai ngón tay cho HomeView</string>
-    <string name="homeview_zoom_panel">Dùng hai ngón tay để phóng to màn hình HomeView</string>
     <string name="media_next">Tiếp</string>
     <string name="media_pause">Tạm dừng</string>
     <string name="media_play">Phát</string>

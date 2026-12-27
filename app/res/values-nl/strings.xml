@@ -182,14 +182,6 @@
     <string name="ipa_phone_only">Apps worden geïnstalleerd op de iPhone of iPad: schakel eerst in Instellingen over naar een van beide.</string>
     <string name="ipa_read_failed">Kan %1$s niet lezen.</string>
 
-    <string name="homeview_zoom_guest">Tweevingsgebaren naar HomeView verzenden</string>
-    <string name="homeview_zoom_panel">Gebruik twee vingers om in te zoomen op het HomeView-scherm</string>
-    <string name="pad_zoom_guest">Twee vingers in iPadOS gebruiken</string>
-    <string name="pad_zoom_panel">Gebruik twee vingers om in te zoomen op het iPad-scherm</string>
-    <string name="settings_pad_zoom">Paneelzoom</string>
-    <string name="settings_pad_zoom_on">Twee vingers zoomen en pannen het iPad-scherm. Schakel uit om knijpgebaren aan iPadOS door te geven</string>
-    <string name="settings_pad_zoom_off">Twee vingers gaan als knijpgebaar naar iPadOS. Schakel in om het iPad-scherm te zoomen en pannen</string>
-
     <string name="local_open">Lokale IPSW openen</string>
     <string name="local_install">Voorbereiden vanaf lokale IPSW</string>
     <string name="local_cancel">Voorbereiding annuleren</string>
@@ -201,9 +193,6 @@
     <string name="settings_search_empty">Geen overeenkomende instellingen</string>
     <string name="settings_version">Versie %1$s</string>
     <string name="settings_update">Controleren op updates</string>
-    <string name="settings_beta">Bètabuilds</string>
-    <string name="settings_beta_detail">Bied ook builds aan van de nieuwste code, bij elke wijziging gemaakt</string>
-    <string name="settings_beta_note">Bètabuilds worden gepubliceerd zonder te zijn getest. Uitgeschakeld blijft de geïnstalleerde versie staan tot de volgende release: Android installeert geen oudere versie over een nieuwere.</string>
     <string name="settings_language">Taal</string>
     <string name="settings_language_app">App-taal</string>
     <string name="settings_language_system">Systeemstandaard</string>
@@ -351,7 +340,6 @@
     <string name="licenses_missing">Deze build heeft geen %1$s.</string>
 
     <string name="update_title">iRun %1$s is beschikbaar (dit is %2$s)</string>
-    <string name="update_title_beta">Bètabuild %1$s is beschikbaar (dit is %2$s)</string>
     <string name="update_no_notes">Deze release heeft geen opmerkingen.</string>
     <string name="update_download">Downloaden</string>
     <string name="update_later">Later</string>

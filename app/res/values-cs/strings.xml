@@ -185,14 +185,6 @@
     <string name="ipa_phone_only">Aplikace se instalují na iPhone nebo iPad: nejprve na některý z nich přepněte v Nastavení.</string>
     <string name="ipa_read_failed">Nelze přečíst %1$s.</string>
 
-    <string name="homeview_zoom_guest">Odesílat gesta dvěma prsty do HomeView</string>
-    <string name="homeview_zoom_panel">Použít dva prsty pro přiblížení obrazovky HomeView</string>
-    <string name="pad_zoom_guest">Použít dva prsty v iPadOS</string>
-    <string name="pad_zoom_panel">Použít dva prsty pro přiblížení obrazovky iPadu</string>
-    <string name="settings_pad_zoom">Přiblížení panelu</string>
-    <string name="settings_pad_zoom_on">Dva prsty přibližují a posouvají obrazovku iPadu. Vypněte pro předávání gest do iPadOS</string>
-    <string name="settings_pad_zoom_off">Dva prsty se předávají do iPadOS jako přiblížení. Zapněte pro přiblížení a posouvání obrazovky iPadu</string>
-
     <string name="local_open">Otevřít místní IPSW</string>
     <string name="local_install">Příprava z místního IPSW</string>
     <string name="local_cancel">Zrušit přípravu</string>
@@ -205,9 +197,6 @@
     <string name="settings_search_empty">Žádná odpovídající nastavení</string>
     <string name="settings_version">Verze %1$s</string>
     <string name="settings_update">Zkontrolovat aktualizace</string>
-    <string name="settings_beta">Betaverze</string>
-    <string name="settings_beta_detail">Nabízet také sestavení nejnovějšího kódu, vytvářená při každé změně</string>
-    <string name="settings_beta_note">Betaverze jsou zveřejňovány bez testování. Po vypnutí zůstane nainstalovaná verze až do dalšího vydání: Android neinstaluje starší verzi přes novější.</string>
     <string name="settings_language">Jazyk</string>
     <string name="settings_language_app">Jazyk aplikace</string>
     <string name="settings_language_system">Výchozí systémový</string>
@@ -356,7 +345,6 @@
 
     <!-- New versions (UpdateCheck). -->
     <string name="update_title">Je k dispozici iRun %1$s (nyní máte %2$s)</string>
-    <string name="update_title_beta">Je k dispozici betaverze %1$s (nyní máte %2$s)</string>
     <string name="update_no_notes">Toto vydání nemá žádné poznámky.</string>
     <string name="update_download">Stáhnout</string>
     <string name="update_later">Později</string>

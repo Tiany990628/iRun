@@ -181,14 +181,6 @@
     <string name="ipa_phone_only">অ্যাপগুলো iPhone বা iPad-এ ইনস্টল হয়: প্রথমে সেটিংসে গিয়ে যেকোনো একটিতে যান।</string>
     <string name="ipa_read_failed">%1$s পড়া যায়নি।</string>
 
-    <string name="homeview_zoom_guest">HomeView-তে দুই আঙুলের জেসচার পাঠান</string>
-    <string name="homeview_zoom_panel">HomeView স্ক্রিন জুম করতে দুটি আঙুল ব্যবহার করুন</string>
-    <string name="pad_zoom_guest">iPadOS-এ দুটি আঙুল ব্যবহার করুন</string>
-    <string name="pad_zoom_panel">iPad স্ক্রিন জুম করতে দুটি আঙুল ব্যবহার করুন</string>
-    <string name="settings_pad_zoom">প্যানেল জুম</string>
-    <string name="settings_pad_zoom_on">দুটি আঙুল iPad স্ক্রিন জুম ও প্যান করে। পরিবর্তে iPadOS-এ পিঞ্চ পাঠাতে এটি বন্ধ করুন</string>
-    <string name="settings_pad_zoom_off">দুটি আঙুল পিঞ্চ হিসেবে iPadOS-এ যায়। iPad স্ক্রিন জুম ও প্যান করতে এটি চালু করুন</string>
-
     <string name="local_open">স্থানীয় IPSW খুলুন</string>
     <string name="local_install">স্থানীয় IPSW থেকে প্রস্তুত করা হচ্ছে</string>
     <string name="local_cancel">প্রস্তুতকরণ বাতিল করুন</string>
@@ -199,9 +191,6 @@
     <string name="settings_search_empty">কোনো মিল পাওয়া যায়নি</string>
     <string name="settings_version">সংস্করণ %1$s</string>
     <string name="settings_update">আপডেট পরীক্ষা করুন</string>
-    <string name="settings_beta">বিটা বিল্ড</string>
-    <string name="settings_beta_detail">প্রতিটি পরিবর্তনে তৈরি সর্বশেষ কোডের বিল্ডগুলোও দেখান</string>
-    <string name="settings_beta_note">বিটা বিল্ডগুলো পরীক্ষা না করেই প্রকাশিত হয়। বন্ধ করলে পরবর্তী রিলিজ না আসা পর্যন্ত ইনস্টল করাটিই থেকে যাবে: Android নতুনের ওপর পুরোনো সংস্করণ ইনস্টল করে না।</string>
     <string name="settings_language">ভাষা</string>
     <string name="settings_language_app">অ্যাপের ভাষা</string>
     <string name="settings_language_system">সিস্টেম ডিফল্ট</string>
@@ -349,7 +338,6 @@
     <string name="licenses_missing">এই বিল্ডে কোনো %1$s নেই।</string>
 
     <string name="update_title">iRun %1$s উপলব্ধ (বর্তমানটি %2$s)</string>
-    <string name="update_title_beta">বিটা বিল্ড %1$s উপলব্ধ (বর্তমানটি %2$s)</string>
     <string name="update_no_notes">এই রিলিজে কোনো নোট নেই।</string>
     <string name="update_download">ডাউনলোড</string>
     <string name="update_later">পরে</string>

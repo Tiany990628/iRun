@@ -185,14 +185,6 @@
     <string name="ipa_phone_only">ऐप्स iPhone या iPad पर इंस्टॉल होते हैं: पहले सेटिंग्स में इनमें से किसी एक पर स्विच करें।</string>
     <string name="ipa_read_failed">%1$s को पढ़ा नहीं जा सका।</string>
 
-    <string name="homeview_zoom_guest">दो-उंगली वाले जेस्चर HomeView को भेजें</string>
-    <string name="homeview_zoom_panel">HomeView स्क्रीन को ज़ूम करने के लिए दो उंगलियों का उपयोग करें</string>
-    <string name="pad_zoom_guest">iPadOS में दो उंगलियों का उपयोग करें</string>
-    <string name="pad_zoom_panel">iPad स्क्रीन को ज़ूम करने के लिए दो उंगलियों का उपयोग करें</string>
-    <string name="settings_pad_zoom">पैनल ज़ूम</string>
-    <string name="settings_pad_zoom_on">दो उंगलियाँ iPad स्क्रीन को ज़ूम और पैन करती हैं। इसके बजाय iPadOS को पिंच देने के लिए बंद करें</string>
-    <string name="settings_pad_zoom_off">दो उंगलियाँ पिंच के रूप में iPadOS पर जाती हैं। iPad स्क्रीन को ज़ूम और पैन करने के लिए चालू करें</string>
-
     <string name="local_open">स्थानीय IPSW खोलें</string>
     <string name="local_install">स्थानीय IPSW से तैयारी हो रही है</string>
     <string name="local_cancel">तैयारी रद्द करें</string>
@@ -205,9 +197,6 @@
     <string name="settings_search_empty">कोई मेल खाने वाली सेटिंग नहीं मिली</string>
     <string name="settings_version">संस्करण %1$s</string>
     <string name="settings_update">अपडेट की जांच करें</string>
-    <string name="settings_beta">बीटा बिल्ड</string>
-    <string name="settings_beta_detail">हर बदलाव पर बनाए गए नवीनतम कोड के बिल्ड भी ऑफ़र करें</string>
-    <string name="settings_beta_note">बीटा बिल्ड बिना परीक्षण के प्रकाशित किए जाते हैं। बंद करने पर, इंस्टॉल किया गया संस्करण अगली रिलीज़ तक बना रहता है: Android नए संस्करण पर पुराना संस्करण इंस्टॉल नहीं करता।</string>
     <string name="settings_language">भाषा</string>
     <string name="settings_language_app">ऐप की भाषा</string>
     <string name="settings_language_system">सिस्टम डिफ़ॉल्ट</string>
@@ -356,7 +345,6 @@
 
     <!-- New versions (UpdateCheck). -->
     <string name="update_title">iRun %1$s उपलब्ध है (यह %2$s है)</string>
-    <string name="update_title_beta">बीटा बिल्ड %1$s उपलब्ध है (यह %2$s है)</string>
     <string name="update_no_notes">इस रिलीज़ में कोई नोट नहीं है।</string>
     <string name="update_download">डाउनलोड करें</string>
     <string name="update_later">बाद में</string>
