@@ -2541,7 +2541,6 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
                     this::sendTvTouch, this::tvKey);
             syncTvHold();
             // Let the remote see POINTER_DOWN first so it cancels the active indirect touch.
-            }
             if (key != 0 && showsIos()) tvPress(key);
             return true;
         }
