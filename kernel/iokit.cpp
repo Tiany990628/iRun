@@ -35,6 +35,7 @@
 
 #include "aks.h"
 #include "acm.h"
+#include "acm_password.h"
 #include "battery.h"
 #include "bluetooth.h"
 #include "carplay_touch.h"
@@ -52,6 +53,7 @@
 #include "lock.h"
 #include "log.h"
 #include "object_list.h"
+#include "open_guard.h"
 #include "path.h"
 #include "proc.h"
 #include "scaler.h"
@@ -542,7 +544,10 @@ struct Node {
   int gamepad = -1;
   bool car_touch = false;
   bool car_controls = false;
-  bool hotplug() const { return car_touch || car_controls || keyboard >= 0 || mouse >= 0 || gamepad >= 0; }
+  bool user_pointer = false;
+  bool hotplug() const {
+    return car_touch || car_controls || user_pointer || keyboard >= 0 || mouse >= 0 || gamepad >= 0;
+  }
   std::vector<int> children;
   std::string socket;  // a package's service (iokit_package.h): where its daemon listens
 };
@@ -601,6 +606,7 @@ GamepadSlot g_gamepads[hostlink::kGamepads];
 // Only these slots use these two flags in DeviceInfo.
 constexpr uint32_t kCarApproved = 2, kCarHasApproval = 4;
 InputSlot g_car_touch, g_car_controls;
+ButtonSlot g_user_pointer;
 std::deque<carplay::TouchFrame> g_car_touch_pending;         // g_hid_lock
 std::deque<carplay::ControlEvent> g_car_controls_pending;    // g_hid_lock
 std::vector<uint32_t> g_car_controls_held;                   // page << 16 | usage; g_hid_lock
@@ -608,6 +614,7 @@ std::vector<uint32_t> g_car_controls_held;                   // page << 16 | usa
 InputSlot& input_slot(const Node& n) {
   if (n.car_touch) return g_car_touch;
   if (n.car_controls) return g_car_controls;
+  if (n.user_pointer) return g_user_pointer;
   if (n.keyboard >= 0) return g_keyboards[n.keyboard];
   if (n.gamepad >= 0) return g_gamepads[n.gamepad];
   return g_mice[n.mouse];
@@ -619,6 +626,8 @@ struct InputRegistry {
   uint32_t car_generation = 0;
   hostlink::DeviceInfo car_controls;
   uint32_t car_controls_generation = 0;
+  hostlink::DeviceInfo user_pointer;
+  uint32_t user_pointer_generation = 0;
   hostlink::DeviceInfo keyboards[hostlink::kKeyboards], mice[hostlink::kMice];
   hostlink::DeviceInfo gamepads[hostlink::kGamepads];
   uint32_t pad_generation[hostlink::kGamepads]{};
@@ -629,6 +638,7 @@ struct InputRegistry {
   uint32_t& generation(const Node& n) {
     if (n.car_touch) return car_generation;
     if (n.car_controls) return car_controls_generation;
+    if (n.user_pointer) return user_pointer_generation;
     if (n.gamepad >= 0) return pad_generation[n.gamepad];
     return n.mouse >= 0 ? mouse_generation[n.mouse] : keyboard_generation[n.keyboard];
   }
@@ -636,6 +646,7 @@ struct InputRegistry {
   hostlink::DeviceInfo& device(const Node& n) {
     if (n.car_touch) return car_touch;
     if (n.car_controls) return car_controls;
+    if (n.user_pointer) return user_pointer;
     if (n.gamepad >= 0) return gamepads[n.gamepad];
     return n.mouse >= 0 ? mice[n.mouse] : keyboards[n.keyboard];
   }
@@ -740,6 +751,52 @@ void add_credential_manager() {
   g_nodes.push_back(std::move(n));
 }
 
+std::vector<uint8_t> read_guest_file(const std::string& guest) {
+  std::vector<uint8_t> data;
+  char host[path::kMax];
+  if (path::resolve(guest.c_str(), true, host)) return data;
+  // The guest cannot close or replace the descriptor, nor a fork's child keep it (open_guard.h).
+  int fd;
+  {
+    Hold hold(trap::g_open_lock);
+    fd = ::open(host, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return data;
+    trap::g_pending_opens.push_back(fd);
+  }
+  constexpr size_t kLimit = 1 << 20;
+  uint8_t part[4096];
+  ssize_t n;
+  while (data.size() < kLimit && (n = ::read(fd, part, sizeof part)) > 0) data.insert(data.end(), part, part + n);
+  Hold hold(trap::g_open_lock);
+  std::erase(trap::g_pending_opens, fd);
+  ::close(fd);
+  return data;
+}
+
+// Whether password is that of a Mac's local administrator, a user its admin group lists. Any
+// of them: the request does not say whose name is on the sheet. A user who is none never
+// passes, so another's name gains them nothing.
+bool mac_admin_password(const std::string& password) {
+  static const std::string kNode = "/private/var/db/dslocal/nodes/Default/";
+  for (const std::string& user : acm::group_users(read_guest_file(kNode + "groups/admin.plist"))) {
+    if (user.empty() || user[0] == '.' || user.find('/') != std::string::npos ||
+        user.find('\0') != std::string::npos)
+      continue;
+    if (acm::record_matches(read_guest_file(kNode + "users/" + user + ".plist"), password)) return true;
+  }
+  return false;
+}
+
+// A Mac's credential contexts, in the process that makes them (forget_credentials).
+struct MacCredentials {
+  std::mutex lock;
+  acm::Contexts contexts;
+};
+MacCredentials& mac_credentials() {
+  static MacCredentials credentials;
+  return credentials;
+}
+
 bool conforms(const Node& n, const std::string& cls);
 bool accepting(const std::string& cls);
 
@@ -747,7 +804,7 @@ bool accepting(const std::string& cls);
 // under IOResources, as the services no hardware stands behind are. A package's service is
 // one the system does not have: a class a node already has, or stands for, is left out.
 void add_package_services() {
-  if (!proc::g_sileo_enabled) return;
+  if (!proc::g_packages_enabled) return;
   char hp[path::kMax];
   if (path::resolve("/System/Library/Caches/idroid/package-services.bin", true, hp) != 0) return;
   int fd = open(hp, O_RDONLY | O_CLOEXEC);
@@ -1644,8 +1701,9 @@ void load() {
   configure_platform();
   size_disk();
   add_virtual_services();
-  // The iOS passcode model has no macOS prelogin context for SecurityAgent.
-  if (!identity::mac()) add_credential_manager();
+  // A Mac's authorization sheet needs it too, to check a password (acm_password.h). Login does
+  // not wait on it: SecurityAgent's prelogin variables are answered as absent (acm.h).
+  add_credential_manager();
   for (size_t i = 0; i < g_nodes.size() && g_battery < 0; ++i)
     if (conforms(g_nodes[i], "IOPMPowerSource")) g_battery = static_cast<int>(i);
   add_devices(kUsageKeyboard, g_keyboards, &Node::keyboard);
@@ -1678,6 +1736,18 @@ void load() {
     g_car_controls.node = static_cast<int>(g_nodes.size());
     g_nodes[ctrl.parent].children.push_back(g_car_controls.node);
     g_nodes.push_back(std::move(ctrl));
+  }
+  if (int mouse = g_mice[0].node; mouse >= 0 && g_nodes[mouse].parent >= 0) {
+    Node ptr = g_nodes[mouse];
+    ptr.name = "UserPointer";
+    ptr.mouse = -1;
+    ptr.user_pointer = true;
+    ptr.children.clear();
+    for (const auto& node : g_nodes) ptr.id = std::max(ptr.id, node.id);
+    ++ptr.id;
+    g_user_pointer.node = static_cast<int>(g_nodes.size());
+    g_nodes[ptr.parent].children.push_back(g_user_pointer.node);
+    g_nodes.push_back(std::move(ptr));
   }
   add_package_services();  // last: a class of the system's own is never a package's
   ILOG(kLoad, "IOKit registry: %zu nodes", g_nodes.size());
@@ -1864,6 +1934,19 @@ void input_properties(const Node& node, Value& props, const uint32_t* generation
     pairs.arr.push_back(pair(0x0bu, 0x01u));  // Telephony
     pairs.arr.push_back(pair(0x01u, 0x06u));  // Keyboard
     set_prop(props, "DeviceUsagePairs", std::move(pairs));
+    return;
+  }
+  if (node.user_pointer) {
+    auto str = [](const char* s) { Value v; v.t = Value::kString; v.s = s; return v; };
+    auto flag = [](bool b) { Value v; v.t = Value::kBool; v.b = b; return v; };
+    set_prop(props, "Built-In", flag(false));
+    set_prop(props, "Transport", str("USB"));
+    set_prop(props, "Manufacturer", str(""));
+    set_prop(props, "Product", str(*info.name ? info.name : "Virtual Pointer"));
+    set_prop(props, "VendorID", make_num(info.vendor));
+    set_prop(props, "ProductID", make_num(info.product));
+    set_prop(props, "PrimaryUsagePage", make_num(0x01u));
+    set_prop(props, "PrimaryUsage", make_num(0x02u));
     return;
   }
   for (auto& [key, v] : props.dict) {
@@ -2388,6 +2471,7 @@ struct Connection {
   uint32_t type;
   uint32_t generation = 0;
   bool home_button = false;
+  int user_pointer_source = 0;
   std::unique_ptr<CarTouchConn> car_touch = nullptr;
   std::unique_ptr<CarButtonConn> car_buttons = nullptr;
   uint64_t report_queue = 0;
@@ -3478,6 +3562,8 @@ struct CursorImage {
   }
 };
 CursorImage g_cursor_image;
+std::mutex g_color_matrix_lock;
+uint64_t g_color_matrix_gen = 0;
 
 void update_cursor_layer(const std::string& inband, uint32_t sid, size_t delta) {
   const uint32_t panel_w = static_cast<uint32_t>(kPanelWidth);
@@ -3511,7 +3597,19 @@ void update_cursor_layer(const std::string& inband, uint32_t sid, size_t delta) 
 
 namespace { void reset_hid_after_fork(); }
 
+void forget_credentials() {
+  MacCredentials& mac = mac_credentials();
+  if (!mac.lock.try_lock()) {
+    // Held by a thread that is not here, amid a change of the table, perhaps: that one is left.
+    new (&mac) MacCredentials();
+    return;
+  }
+  mac.contexts.clear();
+  mac.lock.unlock();
+}
+
 void reset_after_fork() {
+  forget_credentials();
   g_iters.reset_after_fork();
   g_conns.reset_after_fork();
   new (&g_user_device_lock) std::mutex();
@@ -3537,6 +3635,8 @@ void reset_after_fork() {
   new (&g_swaps) std::deque<Swap>();
   g_swaps_pid = 0;
   new (&g_cursor_image) CursorImage();
+  new (&g_color_matrix_lock) std::mutex();
+  g_color_matrix_gen = 0;
   // (Its surfaces are the parent's: the child makes its own, should it show swaps.)
   new (&g_composer) Composer();
   // Held, perhaps, by the parent's panel link and button threads, which are not here.
@@ -5128,7 +5228,9 @@ void hotplug_device(InputSlot& m, int source, const hostlink::DeviceInfo* next, 
           if (!settings.motion) hostlink::gamepad_motion(node.gamepad, false);
         }
       }
-    } else {
+    } else if (node.user_pointer) {
+      // UserPointer buttons are released in deliver_buttons() before detaching.
+    } else if (node.mouse >= 0) {
       auto& mouse = g_mice[node.mouse];
       if (mouse.buttons) mouse_report(mouse, 0, 0, 0, 0, 0, 0);
       mouse.buttons = 0;
@@ -5162,8 +5264,9 @@ void hotplug_device(InputSlot& m, int source, const hostlink::DeviceInfo* next, 
   if (!same || owner_changed)
     ILOG(kMissing, "%s %d %s (VID %04x PID %04x)",
          node.car_touch ? "external touch" : node.car_controls ? "car controls" :
+         node.user_pointer ? "user pointer" :
          node.keyboard >= 0 ? "keyboard" : node.gamepad >= 0 ? "gamepad" : "mouse",
-         (node.car_touch || node.car_controls) ? 0 :
+         (node.car_touch || node.car_controls || node.user_pointer) ? 0 :
          node.keyboard >= 0 ? node.keyboard : node.gamepad >= 0 ? node.gamepad : node.mouse,
          !present ? "detached" : same ? "synced" : "attached",
          present ? next->vendor : 0, present ? next->product : 0);
@@ -5244,6 +5347,12 @@ void pointer_from_host(HidService& d, double dx, double dy, uint64_t time_ns, bo
 // User devices and the event system live in different guest processes. Deliver reports
 // in order to the process that owns the consumer service's IODataQueue and Mach port.
 struct ButtonReport { uint64_t timestamp; bool down; };
+struct UserPointerReport {
+  uint64_t time_ns;
+  double x, y;
+  uint32_t buttons;
+  int source;
+};
 struct ButtonReports {
   shm::Lock lock;
   std::atomic<uint32_t> changed;
@@ -5255,6 +5364,12 @@ struct ButtonReports {
   hostlink::DeviceInfo controls_display;
   carplay::ControlQueue controls;
   int controls_touch_source;
+  hostlink::DeviceInfo pointer_device;
+  int32_t pointer_producer_pid;
+  int pointer_source;
+  int pointer_next_source;
+  uint32_t pointer_head, pointer_count;
+  UserPointerReport pointer_pending[32];
 };
 ButtonReports* g_buttons;
 pid_t g_button_reader;
@@ -5650,21 +5765,25 @@ void* deliver_buttons(void*) {
   // from backboardd's IOHIDEventService.
   const char* base = strrchr(g_exe_path, '/');
   const bool display_owner =
-      (g_car_touch.node >= 0 || g_car_controls.node >= 0) && !strcmp(base ? base + 1 : g_exe_path, "backboardd");
+      (g_car_touch.node >= 0 || g_car_controls.node >= 0 || g_user_pointer.node >= 0) &&
+      !strcmp(base ? base + 1 : g_exe_path, "backboardd");
   // Unknown on startup: the shared registry can outlive a reader, even
   // if the producer has already gone away before the replacement starts.
   int source = -1;
   int controls_source = -1;
   int controls_owner_gen = 0;
+  int pointer_source = -1;
   for (;;) {
     ButtonReport report{};
     carplay::ControlEvent car_report{};
+    UserPointerReport ptr_report{};
     hostlink::DeviceInfo display{};
     hostlink::DeviceInfo controls_display{};
+    hostlink::DeviceInfo pointer_display{};
     carplay::TouchFrame frame{};
     bool same_owner_republish = false;
     const uint32_t seen = g_buttons->changed.load();
-    enum { Idle, Button, Display, ControlsDisplay, CarControl, Touch } action = Idle;
+    enum { Idle, Button, Display, ControlsDisplay, CarControl, Touch, PointerDevice, PointerMove } action = Idle;
     {
       shm::Hold hold(g_buttons->lock);
       if (g_buttons->count) {
@@ -5672,6 +5791,16 @@ void* deliver_buttons(void*) {
         g_buttons->head = (g_buttons->head + 1) % std::size(g_buttons->pending);
         --g_buttons->count;
         action = Button;
+      } else if (display_owner && g_user_pointer.node >= 0 && pointer_source != g_buttons->pointer_source) {
+        pointer_source = g_buttons->pointer_source;
+        pointer_display = g_buttons->pointer_device;
+        action = PointerDevice;
+      } else if (display_owner && pointer_source > 0 && g_buttons->pointer_count) {
+        ptr_report = g_buttons->pointer_pending[g_buttons->pointer_head];
+        g_buttons->pointer_head = (g_buttons->pointer_head + 1) % std::size(g_buttons->pointer_pending);
+        --g_buttons->pointer_count;
+        if (ptr_report.source == pointer_source) action = PointerMove;
+        else continue;
       } else if (display_owner && source != g_buttons->touches.source) {
         source = g_buttons->touches.source;
         display = g_buttons->display;
@@ -5695,7 +5824,25 @@ void* deliver_buttons(void*) {
       continue;
     }
     std::lock_guard<std::mutex> hold(g_hid_lock);
-    if (action == Display) {
+    static constexpr int kUserPointerSourceTag = 0x40000000;
+    if (action == PointerDevice) {
+      if (!pointer_source || g_user_pointer.source >= 0) {
+        if (g_user_pointer.source >= 0 &&
+            set_pointer_buttons(kUserPointerSourceTag | g_user_pointer.source, 0)) {
+          if (auto* d = hid_service(g_user_pointer.node))
+            pointer_from_host(*d, 0.0, 0.0, now_ns());
+        }
+        hotplug_device(g_user_pointer, g_user_pointer.source, nullptr);
+      }
+      if (pointer_source) hotplug_device(g_user_pointer, pointer_source, &pointer_display);
+    } else if (action == PointerMove) {
+      if (g_user_pointer.source == ptr_report.source) {
+        set_pointer_buttons(kUserPointerSourceTag | ptr_report.source,
+                            ptr_report.buttons & kPointerButtonMask);
+        if (auto* d = hid_service(g_user_pointer.node))
+          pointer_from_host(*d, ptr_report.x, ptr_report.y, ptr_report.time_ns, /*absolute=*/true);
+      }
+    } else if (action == Display) {
       if (!source || g_car_touch.source >= 0) hotplug_device(g_car_touch, g_car_touch.source, nullptr);
       if (source) hotplug_device(g_car_touch, source, &display);
     } else if (action == ControlsDisplay) {
@@ -5847,6 +5994,18 @@ int32_t create_car_buttons(Connection& cn, const Value& props, const Value& desc
 
 void close_user_device(Connection& cn) {
   cn.home_button = false;
+  if (cn.user_pointer_source) {
+    const int src = cn.user_pointer_source;
+    cn.user_pointer_source = 0;
+    shm::Hold hold(g_buttons->lock);
+    if (g_buttons->pointer_source == src) {
+      g_buttons->pointer_source = 0;
+      g_buttons->pointer_device = {};
+      g_buttons->pointer_head = g_buttons->pointer_count = 0;
+      shm::wake_all(&g_buttons->changed);
+      g_buttons->pointer_producer_pid = 0;
+    }
+  }
   if (cn.car_buttons) {
     carplay::KeyEdge edges[32]{};
     size_t count = 0;
@@ -5893,8 +6052,30 @@ int32_t button_method(Connection& cn, uint32_t selector, const std::vector<uint6
       if (!parse_matching(input, &props)) return kIOReturnBadArgument;
       const Value* d = props.get("ReportDescriptor");
       if (!d || d->t != Value::kData) return kIOReturnUnsupported;
-      if (cn.car_touch || cn.car_buttons) return kIOReturnExclusiveAccess;
+      if (cn.car_touch || cn.car_buttons || cn.user_pointer_source) return kIOReturnExclusiveAccess;
       if (d->s.size() != sizeof descriptor || memcmp(d->s.data(), descriptor, sizeof descriptor)) {
+        // Virtual absolute USB pointer (PrimaryUsagePage=1, PrimaryUsage=2), e.g. IcliKit Pointer.m.
+        const Value* page = props.get("PrimaryUsagePage");
+        const Value* usage = props.get("PrimaryUsage");
+        if (g_user_pointer.node >= 0 && page && page->t == Value::kNumber && page->num == 1 &&
+            usage && usage->t == Value::kNumber && usage->num == 2) {
+          hostlink::DeviceInfo dev{};
+          dev.flags = 1;
+          if (const Value* p = props.get("Product"); p && p->t == Value::kString)
+            snprintf(dev.name, sizeof dev.name, "%s", p->s.c_str());
+          if (const Value* v = props.get("VendorID"); v && v->t == Value::kNumber) dev.vendor = v->num;
+          if (const Value* v = props.get("ProductID"); v && v->t == Value::kNumber) dev.product = v->num;
+          shm::Hold hold(g_buttons->lock);
+          int src = ++g_buttons->pointer_next_source;
+          if (src <= 0) src = g_buttons->pointer_next_source = 1;
+          g_buttons->pointer_source = src;
+          g_buttons->pointer_producer_pid = proc::self_pid();
+          g_buttons->pointer_device = dev;
+          g_buttons->pointer_head = g_buttons->pointer_count = 0;
+          cn.user_pointer_source = src;
+          shm::wake_all(&g_buttons->changed);
+          return 0;
+        }
         // airplayd creates the active user device with one options word (or zero).
         // Reports can follow immediately, without a separate RegisterService.
         if (cn.home_button || scalars.size() > 1) return kIOReturnUnsupported;
@@ -5914,6 +6095,27 @@ int32_t button_method(Connection& cn, uint32_t selector, const std::vector<uint6
     }
     case 1: close_user_device(cn); return 0;  // Terminate
     case 2:  // HandleReport
+      if (cn.user_pointer_source) {
+        if (input.size() < 5) return kIOReturnBadArgument;
+        const auto* bytes = reinterpret_cast<const uint8_t*>(input.data());
+        const uint16_t rx = static_cast<uint16_t>(bytes[1] | (static_cast<uint16_t>(bytes[2]) << 8));
+        const uint16_t ry = static_cast<uint16_t>(bytes[3] | (static_cast<uint16_t>(bytes[4]) << 8));
+        const double x = static_cast<double>(rx) / 32767.0;
+        const double y = static_cast<double>(ry) / 32767.0;
+        shm::Hold hold(g_buttons->lock);
+        if (g_buttons->pointer_source != cn.user_pointer_source) return kIOReturnNoDevice;
+        const uint32_t cap = static_cast<uint32_t>(std::size(g_buttons->pointer_pending));
+        if (g_buttons->pointer_count == cap) {
+          g_buttons->pointer_head = (g_buttons->pointer_head + 1) % cap;
+          --g_buttons->pointer_count;
+        }
+        const uint32_t tail = (g_buttons->pointer_head + g_buttons->pointer_count) % cap;
+        g_buttons->pointer_pending[tail] = {now_ns(), x, y, static_cast<uint32_t>(bytes[0]),
+                                            cn.user_pointer_source};
+        ++g_buttons->pointer_count;
+        shm::wake_all(&g_buttons->changed);
+        return 0;
+      }
       if (cn.car_touch) {
         carplay::TouchTracker next_tracker = cn.car_touch->tracker;
         carplay::TouchFrame frame{};
@@ -5968,6 +6170,8 @@ int32_t button_method(Connection& cn, uint32_t selector, const std::vector<uint6
     case 4: {  // RegisterService
       if (cn.home_button) return 0;
       shm::Hold hold(g_buttons->lock);
+      if (cn.user_pointer_source)
+        return g_buttons->pointer_source == cn.user_pointer_source ? 0 : kIOReturnNoDevice;
       if (cn.car_buttons)
         return g_buttons->controls.is_owner(cn.car_buttons->owner_gen) ? 0 : kIOReturnNoDevice;
       return cn.car_touch && cn.car_touch->source == g_buttons->touches.source ? 0 : kIOReturnNoDevice;
@@ -6067,6 +6271,13 @@ void release_process(int32_t pid) {
     g_buttons->controls_touch_source = 0;
     shm::wake_all(&g_buttons->changed);
   });
+  if (g_buttons->pointer_producer_pid == pid) {
+    g_buttons->pointer_source = 0;
+    g_buttons->pointer_device = {};
+    g_buttons->pointer_head = g_buttons->pointer_count = 0;
+    shm::wake_all(&g_buttons->changed);
+    g_buttons->pointer_producer_pid = 0;
+  }
 }
 
 void init_input() {
@@ -6917,10 +7128,12 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
       // Exclude sensitive AppleKeyStore key/plaintext payloads from the raw 120-byte body hex
       // dump so keychain secrets never enter diagnostic logs.
       // A request to the credential manager can carry a credential: its own branch below logs
-      // the command's id, and the body stays out of the log.
+      // the command's id, and the body stays out of the log. So do the sizes, which give away
+      // a password's length.
+      const bool credential = cls == "AppleCredentialManager";
       const bool redact_body = (cls == "AppleKeyStore" &&
                                 (selector == 10 || selector == 11 || selector == 43)) ||
-                               cls == "AppleCredentialManager";
+                               credential;
       if (log_on(Log::kMissing) && !gpu_call && !frame_call) {
         if (!redact_body) {
           char hex[400] = {};
@@ -6928,8 +7141,11 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
           for (uint32_t k = 0; k < n; ++k) snprintf(hex + 3 * k, 4, "%02x ", rq.body[k]);
           logf("  io_connect_method body(%u): %s", rq.size, hex);
         }
-        logf("IOConnectCall %s type %u selector %u (in %zu/%zu, out %u/%u/%llu)", cls.c_str(), cn.type,
-             selector, inputs.size(), inband.size(), scalar_out, inband_out, (unsigned long long)ool_out);
+        if (credential)
+          logf("IOConnectCall %s type %u selector %u", cls.c_str(), cn.type, selector);
+        else
+          logf("IOConnectCall %s type %u selector %u (in %zu/%zu, out %u/%u/%llu)", cls.c_str(), cn.type,
+               selector, inputs.size(), inband.size(), scalar_out, inband_out, (unsigned long long)ool_out);
       }
       if (inband_out > 4096) inband_out = 4096;
       scalar_out = std::min(scalar_out, gpulink::kScalars);
@@ -7236,7 +7452,13 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
             memcpy(&v, inband.data() + 8 * i, 8);
             m[i] = static_cast<float>(static_cast<double>(v) / 4294967296.0);
           }
-          hostlink::color_matrix(m);
+          uint64_t gen = 0;
+          {
+            std::lock_guard<std::mutex> hold(g_color_matrix_lock);
+            hostlink::color_matrix(m);
+            gen = ++g_color_matrix_gen;
+          }
+          gpu::color_matrix(m, gen);
         } else if (selector == 18 && scalar_out >= 1) {  // IsMainDisplay
           // The virtual framebuffer drives the sole built-in panel.
           oscal[0] = 1;
@@ -7596,9 +7818,29 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
       } else if (cls == "AppleCredentialManager") {
         // ACMKernelControl's one method: a command ('DRCS' magic, command id at +4, version
         // 2 at +7, payload from +8) in, its answer out.
-        // The command's id only: what follows it can carry a credential.
-        ILOG(kMissing, "ACM command %#x, selector %u: %zu bytes in, %u out",
-             inband.size() > 4 ? static_cast<uint8_t>(inband[4]) : 0, selector, inband.size(), inband_out);
+        // The command's id only: what follows it can carry a credential, whose length its size
+        // gives away.
+        ILOG(kMissing, "ACM command %#x, selector %u",
+             inband.size() > 4 ? static_cast<uint8_t>(inband[4]) : 0, selector);
+        const bool command = selector == 0 && inband.size() >= 8 && !memcmp(inband.data(), "DRCS", 4);
+        if (command && identity::mac()) {
+          // A Mac's contexts can hold a password; what this does not answer is answered below.
+          MacCredentials& mac = mac_credentials();
+          std::lock_guard<std::mutex> hold(mac.lock);
+          std::vector<uint8_t> answer;
+          const auto served = mac.contexts.serve(
+              reinterpret_cast<const uint8_t*>(inband.data()), inband.size(), inband_out, answer,
+              [](const std::string& password) {
+                const bool ok = mac_admin_password(password);
+                logf("iokit: the credential manager %s a password", ok ? "takes" : "refuses");
+                return ok;
+              });
+          if (served == acm::Contexts::Answer::kNoRoom) { out.ret = kIOReturnNoSpace; return true; }
+          if (served == acm::Contexts::Answer::kDone) {
+            method_reply(answer.data(), static_cast<uint32_t>(answer.size()), oscal);
+            return true;
+          }
+        }
         if (selector == 2 && scalar_out >= 1) {
           // The library's read of the kext's log level (updateLogLevelFromKext): 0.
           oscal[0] = 0;
@@ -7612,6 +7854,13 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
           inband_out = 21;
           obytes.assign(21, 0);
           if (getrandom(obytes.data(), 16, 0) != 16) { out.ret = kIOReturnNoResources; return true; }
+          if (identity::mac()) {
+            uint8_t seed[acm::kSeedSize];
+            if (getrandom(seed, sizeof seed, 0) != sizeof seed) { out.ret = kIOReturnNoResources; return true; }
+            MacCredentials& mac = mac_credentials();
+            std::lock_guard<std::mutex> hold(mac.lock);
+            mac.contexts.add(obytes.data(), seed);
+          }
         } else if (selector == 0 && inband.size() >= 8 && !memcmp(inband.data(), "DRCS", 4)) {
           // The commands of the client library (ACMLib's LibCall_*, by the id at +4; the
           // library's own code says which reply it reads). No passcode is set, so no
@@ -7632,6 +7881,10 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
           //   and serialized requirement (acm.h).
           switch (static_cast<uint8_t>(inband[4])) {
             case 0x02: case 0x05: case 0x06: case 0x09: case 0x13:
+              inband_out = 0;
+              break;
+            case 0x16:  // a Mac's coreauthd sends it around a password, and reads nothing back
+              if (!identity::mac()) { out.ret = kIOReturnUnsupported; return true; }
               inband_out = 0;
               break;
             case 0x12: case 0x25: {

@@ -227,14 +227,13 @@ if [ -f build/guest-audio-mac/iDroidAudio.driver/Contents/MacOS/iDroidAudio ]; t
 else
   echo "build-apk.sh: no build/guest-audio-mac: macOS will have no sound device"
 fi
-# GuestFiles installs the bundled daemons in /usr/libexec and registers their jobs.
+# GuestFiles installs the unified daemon, helper dylibs in /usr/libexec, and hooks in /usr/lib.
 mkdir -p "$O/assets/daemons"
-for daemon in build/guest-installer/idroid-installd build/guest-installer/idroid-pkgclient \
+for daemon in build/guest-daemon/idroid-daemon \
               build/camera/idroid-camera-zoom.dylib \
               build/guest-installer/idroid-map-snapshot.dylib build/guest-installer/idroid-sensors.dylib \
               build/guest-installer/idroid-airdrop.dylib \
-              build/guest-installer/idroid-status-bar.dylib \
-              build/guest-dns/idroid-dns build/guest-location/idroid-location; do
+              build/guest-installer/idroid-status-bar.dylib; do
   if [ -f "$daemon" ]; then
     cp "$daemon" "$O/assets/daemons/"
   else
@@ -242,13 +241,24 @@ for daemon in build/guest-installer/idroid-installd build/guest-installer/idroid
   fi
 done
 (cd "$O" && zip -q -r base.apk assets/daemons)
-if [ -f build/guest-cellular/idroid-cellular ]; then
-  mkdir -p "$O/assets/cellular"
-  cp build/guest-cellular/idroid-cellular "$O/assets/cellular/"
-  (cd "$O" && zip -q -r base.apk assets/cellular)
+if [ -f build/guest-daemon/idroid-daemon-tvos ]; then
+  mkdir -p "$O/assets/daemons-tv"
+  cp build/guest-daemon/idroid-daemon-tvos "$O/assets/daemons-tv/idroid-daemon"
+  (cd "$O" && zip -q -r base.apk assets/daemons-tv)
 else
-  echo "build-apk.sh: no build/guest-cellular/idroid-cellular"
+  echo "build-apk.sh: no build/guest-daemon/idroid-daemon-tvos"
 fi
+for platform in ios tvos; do
+  if [ -f "build/guest-hooks/$platform/launchdhook-idroid.dylib" ] &&
+     [ -f "build/guest-hooks/$platform/SystemHook-idroid.dylib" ]; then
+    mkdir -p "$O/assets/hooks-$platform"
+    cp "build/guest-hooks/$platform/launchdhook-idroid.dylib" \
+       "build/guest-hooks/$platform/SystemHook-idroid.dylib" "$O/assets/hooks-$platform/"
+    (cd "$O" && zip -q -r base.apk "assets/hooks-$platform")
+  else
+    echo "build-apk.sh: no build/guest-hooks/$platform"
+  fi
+done
 clock=build/guest-stopwatch
 if [ -s "$clock/native-clock-phone/idroid-stopwatch.dylib" ] &&
    [ -s "$clock/native-clock-watch/idroid-stopwatch.dylib" ]; then

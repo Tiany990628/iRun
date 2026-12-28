@@ -335,6 +335,44 @@ static void watch_fixes(void) {
   }
 }
 
+#ifdef IDROID_LOCATION_EMBEDDED
+void idroid_location_bridge_start(void) {
+  dispatch_async(dispatch_get_main_queue(), ^{
+    @autoreleasepool {
+      if (!dlopen("/System/Library/Frameworks/CoreLocation.framework/CoreLocation", RTLD_NOW)) {
+        NSLog(@"idroid-location: no CoreLocation");
+        return;
+      }
+      Class manager_class = NSClassFromString(@"CLSimulationManager");
+      if (!manager_class || ![manager_class instancesRespondToSelector:@selector(appendSimulatedLocation:)]) {
+        NSLog(@"idroid-location: this CoreLocation has no CLSimulationManager");
+        return;
+      }
+      simulation = [manager_class new];
+      demand_queue = dispatch_queue_create("dev.idroid.location.demand", DISPATCH_QUEUE_SERIAL);
+      notify_register_dispatch("com.apple.locationd.status", &status_token,
+                               dispatch_get_main_queue(), ^(__unused int token) {
+        schedule_demand_check();
+      });
+      notify_register_dispatch("com.apple.locationd.statusbar", &statusbar_token,
+                               dispatch_get_main_queue(), ^(__unused int token) {
+        schedule_demand_check();
+      });
+      EAAccessoryManager* manager = EAAccessoryManager.sharedAccessoryManager;
+      for (NSString* name in @[EAAccessoryDidConnectNotification, EAAccessoryDidDisconnectNotification]) {
+        [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:NSOperationQueue.mainQueue
+                                                   usingBlock:^(__unused NSNotification* note) {
+          update_receivers(manager.connectedAccessories);
+        }];
+      }
+      [manager registerForLocalNotifications];
+      update_receivers(manager.connectedAccessories);
+      schedule_demand_check();
+      dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{ watch_fixes(); });
+    }
+  });
+}
+#else
 int main(void) {
   @autoreleasepool {
     if (!dlopen("/System/Library/Frameworks/CoreLocation.framework/CoreLocation", RTLD_NOW)) {
@@ -371,3 +409,4 @@ int main(void) {
     return 1;  // An unexpected exit should restart the bridge.
   }
 }
+#endif

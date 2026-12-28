@@ -190,6 +190,8 @@ public class MainActivity extends Activity {
         DisplayLink.displayRefreshRate(displayId, modeHz, liveHz, capped);
     }
 
+    private volatile Kernel.DisplayFailure displayedFailure;
+    private boolean recreatingAfterRestart;
     private Kernel.EndListener end;  // Kernel.onEnd while this activity is the one
     private BootHelp bootHelp;
     private boolean tv;
@@ -434,15 +436,19 @@ public class MainActivity extends Activity {
                 }
                 if (mac) ExternalDisplay.setLaunchDisplayId(ExternalDisplay.activityDisplayId(MainActivity.this));
                 android.content.Context app = getApplicationContext();
-                Kernel.boot(app);
+                if (Kernel.boot(app) != Kernel.State.RUNNING) BackgroundService.stop();
                 runOnUiThread(() -> {
-                    if (!isFinishing() && !isDestroyed()) recreate();
+                    if (!isFinishing() && !isDestroyed()) {
+                        recreatingAfterRestart = true;
+                        recreate();
+                    }
                 });
             }
 
             @Override
             public void onFailure(boolean ran, boolean phantom, String why) {
                 if (panel == null) return;  // still in onCreate: the start that follows boots
+                displayedFailure = Kernel.displayFailure();
                 panel.showFailure(Device.current(MainActivity.this)
                                 .words(getString(ran ? R.string.status_stopped : R.string.status_failed)).toString(),
                         phantom ? getString(R.string.status_failed_phantom)
@@ -1550,6 +1556,11 @@ public class MainActivity extends Activity {
             // decision with boot so an old failure cannot stop a newer guest.
             synchronized (Kernel.class) {
                 if (bootAbandoned()) return;
+                Kernel.DisplayFailure failure = Kernel.displayFailure();
+                if (failure != null) {
+                    end.onFailure(failure.ran, false, failure.detail);
+                    return;
+                }
                 if (Kernel.needsSetup(app)) {
                     runOnUiThread(() -> openSetup(startLink, generation));
                     return;
@@ -1867,6 +1878,9 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onStop() {
+        Kernel.DisplayFailure failure = displayedFailure;
+        if (failure != null && Kernel.onEnd == end)
+            failure.leave(isChangingConfigurations() || recreatingAfterRestart);
         if (timerWake != null) { timerWake.stop(); timerWake = null; }
         started = false;
         lockEntryPending = true;  // coming back from here is an entry
