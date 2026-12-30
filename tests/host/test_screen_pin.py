@@ -63,7 +63,7 @@ public class Pin {
 class ScreenPin(unittest.TestCase):
     def test_refusal_does_not_end_the_app(self) -> None:
         body = method("private void maybePinScreen()") + "\n" + method("void toggleScreenPin()")
-        body = body.replace("android.util.Log.w(\"iDroid\", ", "log(")
+        body = body.replace("android.util.Log.w(\"iRun\", ", "log(")
         body, shown = re.subn(r"android\.widget\.Toast\.makeText\(.*?\)\.show\(\);", "toast();", body,
                               flags=re.S)
         self.assertEqual(shown, 1)
