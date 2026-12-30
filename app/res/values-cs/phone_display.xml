@@ -4,7 +4,6 @@
     <string name="display_next_boot">Projeví se při příštím spuštění iPhonu.</string>
     <string name="phone_zoom">Velikost rozhraní</string>
     <string name="phone_quality">Kvalita vykreslování</string>
-    <string name="phone_quality_no_clock">bez hodin ve stavovém řádku</string>
     <string name="phone_pixel_perfect">Zobrazení pixel po pixelu</string>
     <string name="phone_pixel_perfect_detail">Vystředí displej iPhonu v měřítku 1:1 s černými pruhy, pokud se vejde. V menších oknech jej zmenší.</string>
     <string name="phone_points">Šířka %1$d pt · méně bodů zvětší rozhraní</string>

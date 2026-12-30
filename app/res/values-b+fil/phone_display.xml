@@ -4,7 +4,6 @@
     <string name="display_next_boot">Malalapat sa susunod na pag-boot ng iPhone.</string>
     <string name="phone_zoom">Laki ng interface</string>
     <string name="phone_quality">Kalidad ng rendering</string>
-    <string name="phone_quality_no_clock">walang orasan sa status bar</string>
     <string name="phone_pixel_perfect">Pixel-perfect na display</string>
     <string name="phone_pixel_perfect_detail">Isinesentro ang display ng iPhone sa 1:1 na may mga itim na bar kapag kasya. Pinapaliit ito upang magkasya sa mas maliliit na window.</string>
     <string name="phone_points">%1$d pt ang lapad · mas kaunting point ay nagpapalaki sa interface</string>

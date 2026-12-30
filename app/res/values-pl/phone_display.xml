@@ -4,7 +4,6 @@
     <string name="display_next_boot">Zastosuje się przy następnym uruchomieniu iPhone\'a.</string>
     <string name="phone_zoom">Rozmiar interfejsu</string>
     <string name="phone_quality">Jakość renderowania</string>
-    <string name="phone_quality_no_clock">brak zegara na pasku stanu</string>
     <string name="phone_pixel_perfect">Wyświetlanie 1:1 (pixel-perfect)</string>
     <string name="phone_pixel_perfect_detail">Wyśrodkowuje ekran iPhone\'a w skali 1:1 z czarnymi pasami, gdy się mieści. Skaluje w dół w mniejszych oknach.</string>
     <string name="phone_points">%1$d pt szerokości · mniej punktów powiększa interfejs</string>

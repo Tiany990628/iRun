@@ -4,7 +4,6 @@
     <string name="display_next_boot">下次在 iPhone 上启动时生效。</string>
     <string name="phone_zoom">界面大小</string>
     <string name="phone_quality">渲染质量</string>
-    <string name="phone_quality_no_clock">状态栏不显示时间</string>
     <string name="phone_pixel_perfect">逐像素显示</string>
     <string name="phone_pixel_perfect_detail">窗口足够大时，iPhone 画面按 1:1 居中显示，留出黑边。窗口较小时，画面会缩小以适应窗口。</string>
     <string name="phone_points_iphone14">iPhone 14 · 390 × 844 点，适用于键盘遮挡输入框的应用</string>

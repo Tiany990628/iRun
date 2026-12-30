@@ -4,7 +4,6 @@
     <string name="display_next_boot">มีผลเมื่อบูต iPhone ครั้งถัดไป</string>
     <string name="phone_zoom">ขนาดอินเทอร์เฟซ</string>
     <string name="phone_quality">คุณภาพการเรนเดอร์</string>
-    <string name="phone_quality_no_clock">ไม่มีนาฬิกาในแถบสถานะ</string>
     <string name="phone_pixel_perfect">การแสดงผลแบบพิกเซลต่อพิกเซล</string>
     <string name="phone_pixel_perfect_detail">จัดกึ่งกลางหน้าจอ iPhone ที่อัตราส่วน 1:1 พร้อมขอบดำเมื่อมีพื้นที่เพียงพอ ย่อขนาดลงให้พอดีกับหน้าต่างที่เล็กกว่า</string>
     <string name="phone_points">กว้าง %1$d pt · ค่าน้อยลงจะขยายอินเทอร์เฟซให้ใหญ่ขึ้น</string>

@@ -3115,13 +3115,12 @@ public final class SettingsActivity extends Activity {
                 ? R.string.phone_points_native : R.string.phone_points, requested);
     }
 
-    /** A backing scale and its pixels; Auto shows the resolved scale without the stale 2× clock note. */
+    /** A backing scale and its pixels; Auto shows the resolved scale. */
     private String qualityLabel(PhoneDisplay mode) {
         if (mode.quality == PhoneDisplay.AUTO) {
             return getString(R.string.phone_quality_auto_resolved, mode.scale, mode.mode());
         }
-        String label = mode.scale + "× · " + mode.mode();
-        return mode.scale == 2 ? label + " · " + getString(R.string.phone_quality_no_clock) : label;
+        return mode.scale + "× · " + mode.mode();
     }
 
     private void chooseDisplay(android.content.SharedPreferences prefs, PhoneDisplay current, boolean zoom) {
@@ -3156,7 +3155,7 @@ public final class SettingsActivity extends Activity {
     }
 
     @SuppressWarnings("deprecation")
-    private static String describeDisplay(Display d) {
+    private String describeDisplay(Display d) {
         if (d == null) return "";
         DisplayMetrics dm = new DisplayMetrics();
         d.getRealMetrics(dm);
@@ -3167,7 +3166,7 @@ public final class SettingsActivity extends Activity {
         if (name != null) name = name.trim();
         if (name != null && !name.isEmpty() && !res.isEmpty()) return name + " (" + res + ")";
         if (!res.isEmpty()) return res;
-        return name != null && !name.isEmpty() ? name : "External";
+        return name != null && !name.isEmpty() ? name : getString(R.string.mac_external_display);
     }
 
     private String desktopSummary() {

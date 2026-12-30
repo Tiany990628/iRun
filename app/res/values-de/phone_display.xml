@@ -4,7 +4,6 @@
     <string name="display_next_boot">Gilt beim nächsten Start des iPhones.</string>
     <string name="phone_zoom">Schnittstellengröße</string>
     <string name="phone_quality">Darstellungsqualität</string>
-    <string name="phone_quality_no_clock">keine Uhr in der Statusleiste</string>
     <string name="phone_pixel_perfect">Pixelgenaue Anzeige</string>
     <string name="phone_pixel_perfect_detail">Zentriert die iPhone-Anzeige 1:1 mit schwarzen Balken, wenn sie passt. Skaliert sie herunter, um in kleinere Fenster zu passen.</string>
     <string name="phone_points">%1$d pt breit · weniger Punkte vergrößern die Oberfläche</string>

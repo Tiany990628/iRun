@@ -5,7 +5,6 @@
     <string name="display_next_boot">Применяется при следующей загрузке iPhone.</string>
     <string name="phone_zoom">Размер интерфейса</string>
     <string name="phone_quality">Качество рендеринга</string>
-    <string name="phone_quality_no_clock">без часов в строке состояния</string>
     <string name="phone_pixel_perfect">Попиксельный экран</string>
     <string name="phone_pixel_perfect_detail">Центрирует экран iPhone 1:1 с чёрными полосами, когда помещается. Масштабирует вниз для меньших окон.</string>
     <string name="phone_points_iphone14">iPhone 14 · 390 × 844 pt, если клавиатура закрывает поле ввода</string>

@@ -4,7 +4,6 @@
     <string name="display_next_boot">পরবর্তী iPhone বুটে প্রযোজ্য হবে।</string>
     <string name="phone_zoom">ইন্টারফেসের আকার</string>
     <string name="phone_quality">রেন্ডারিং মান</string>
-    <string name="phone_quality_no_clock">স্ট্যাটাস বারে কোনো ঘড়ি নেই</string>
     <string name="phone_pixel_perfect">পিক্সেল-পারফেক্ট ডিসপ্লে</string>
     <string name="phone_pixel_perfect_detail">জায়গা থাকলে কালো বারসহ iPhone ডিসপ্লেকে 1:1 অনুপাতে কেন্দ্রে রাখে। ছোট উইন্ডোতে মানানসই করতে ছোট করে দেখায়।</string>
     <string name="phone_points">%1$d pt চওড়া · কম পয়েন্ট মানে বড় ইন্টারফেস</string>

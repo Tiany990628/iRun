@@ -4,7 +4,6 @@
     <string name="display_next_boot">Wordt toegepast bij de volgende herstart van de iPhone.</string>
     <string name="phone_zoom">Interfacegrootte</string>
     <string name="phone_quality">Renderingkwaliteit</string>
-    <string name="phone_quality_no_clock">geen klok in de statusbalk</string>
     <string name="phone_pixel_perfect">Pixel-perfecte weergave</string>
     <string name="phone_pixel_perfect_detail">Centreert het iPhone-scherm op 1:1 met zwarte balken wanneer het past. Schaalt het omlaag om in kleinere vensters te passen.</string>
     <string name="phone_points">%1$d pt breed · minder punten vergroten de interface</string>

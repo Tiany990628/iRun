@@ -4,7 +4,6 @@
     <string name="display_next_boot">Aplica-se na próxima inicialização do iPhone.</string>
     <string name="phone_zoom">Tamanho da interface</string>
     <string name="phone_quality">Qualidade de renderização</string>
-    <string name="phone_quality_no_clock">sem relógio na barra de status</string>
     <string name="phone_pixel_perfect">Exibição pixel-perfect</string>
     <string name="phone_pixel_perfect_detail">Centraliza a tela do iPhone em 1:1 com barras pretas quando cabe. Reduz para caber em janelas menores.</string>
     <string name="phone_points">%1$d pt de largura · menos pontos aumentam a interface</string>

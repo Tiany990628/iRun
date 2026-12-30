@@ -25,6 +25,8 @@
     <string name="device_kernel_ok">%1$s</string>
     <string name="device_kernel_bad">%1$s：需要 %2$s 或更新。系統更新也許能帶來新內核。</string>
     <string name="device_memory">記憶體</string>
+    <string name="device_memory_supported">支援 %1$s，建議 8 GB。</string>
+    <string name="device_memory_bad">%1$s：至少需要 6 GB，記憶體不足無法執行 iOS。</string>
     <string name="device_memory_low">%1$s：建議 8 GB。iOS 可能較慢，或被 Android 結束。</string>
     <string name="device_storage">可用儲存</string>
     <string name="device_storage_ok">可用 %1$s</string>
@@ -278,8 +280,6 @@
     <string name="net_tls">TLS 或憑證錯誤</string>
     <string name="phone_quality_auto">自動 · 啟動時 Android 處於省電模式用 2×，否則用 3×</string>
     <string name="device_kernel_bad_pac">未找到具備所需 PAC 功能的核心。</string>
-    <string name="device_memory_supported">支援 %1$s，建議 8 GB。</string>
-    <string name="device_memory_experimental">%1$s 僅提供實驗性支援。若有記憶體擴充功能，建議開啟。記憶體不足時，Android 可能會結束 iOS。</string>
     <string name="gpu_old_android">硬體渲染需要 Android 11 或更新版本。iOS 將使用 CPU 繪製。</string>
     <string name="install_corrupt_download">一個已下載的韌體檔案未通過完整性檢查，已刪除。請繼續下載以重新取得該檔案。</string>
     <string name="install_corrupt_local">本機 IPSW 未通過完整性檢查。請選擇新取得的 IPSW 或下載韌體。</string>
@@ -447,7 +447,6 @@
     <string name="net_lan">區域網路</string>
     <string name="net_lan_on">已允許 · 前往 Android 設定管理權限</string>
     <string name="net_lan_off">允許客體 App 連線到區域網路內的裝置</string>
-    <string name="phone_quality_no_clock">狀態列不顯示時鐘</string>
     <string name="phone_pixel_perfect">像素完美顯示</string>
     <string name="phone_pixel_perfect_detail">將 iPhone 畫面以 1:1 置中顯示，放得下時帶黑邊；視窗較小時縮小至符合。</string>
     <string name="gpu_pad_services">由 CPU 繪製 iPadOS，GPU 可加速內建桌布。</string>

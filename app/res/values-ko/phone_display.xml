@@ -7,7 +7,6 @@
     <string name="phone_quality">렌더링 품질</string>
     <string name="phone_points">너비 %1$d pt · 포인트가 적을수록 인터페이스가 커집니다</string>
     <string name="phone_points_native">너비 %1$d pt · 3×에서 이 화면의 해상도와 같습니다</string>
-    <string name="phone_quality_no_clock">상태 표시줄에 시계 없음</string>
     <string name="phone_pixel_perfect">픽셀 퍼펙트 디스플레이</string>
     <string name="phone_pixel_perfect_detail">화면에 맞으면 iPhone 화면을 1:1 배율로 가운데에 두고 검은 여백을 채웁니다. 창이 작으면 화면에 맞게 축소합니다.</string>
     <string name="phone_points_auto">자동 · %1$d pt(%3$d× %2$s, 화면에 맞춤)</string>

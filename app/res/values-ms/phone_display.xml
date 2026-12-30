@@ -4,7 +4,6 @@
     <string name="display_next_boot">Berkuat kuasa pada but iPhone seterusnya.</string>
     <string name="phone_zoom">Saiz antara muka</string>
     <string name="phone_quality">Kualiti pemaparan</string>
-    <string name="phone_quality_no_clock">tiada jam pada bar status</string>
     <string name="phone_pixel_perfect">Paparan tepat piksel</string>
     <string name="phone_pixel_perfect_detail">Menengahkan paparan iPhone pada 1:1 dengan jalur hitam apabila muat. Mengecilkannya agar muat pada tetingkap yang lebih kecil.</string>
     <string name="phone_points">Lebar %1$d pt · lebih sedikit titik membesarkan antara muka</string>
