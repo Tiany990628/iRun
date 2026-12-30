@@ -1,0 +1,15 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="vision_gpu_required">visionOS 需要能繪製整個畫面的 Vulkan 驅動程式。請在設定中換一個 GPU 驅動程式。CPU 渲染不可用。</string>
+    <string name="vision_intro">實驗性單一畫面，1920 × 1080。點按選取、拖曳捲動。右側按鈕可回主畫面、旋轉畫面與顯示精簡鍵盤。</string>
+    <string name="vision_prepare_failed">無法準備 visionOS 27.2.1 (24N124)。請檢查韌體與準備日誌。</string>
+    <string name="vision_home">主畫面</string>
+    <string name="vision_home_hint">主畫面圖示出現後點按 App。第一個場景可能需要一點時間繪製。</string>
+    <string name="vision_rotate">旋轉 Android 畫面</string>
+    <string name="vision_keys">顯示精簡鍵盤</string>
+    <string name="vision_hide_keys">隱藏精簡鍵盤</string>
+    <string name="vision_space">空白鍵</string>
+    <string name="vision_keys_busy">沒有可用的鍵盤位置。畫面連接後再試，或拔掉外接鍵盤。</string>
+    <string name="vision_wait">等待 visionOS 畫面</string>
+    <string name="vision_wait_detail">首次開機可能需要幾分鐘。若畫面一直空白，請檢查開機與 GPU 日誌。</string>
+</resources>
