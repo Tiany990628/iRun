@@ -36,7 +36,7 @@ index 0000000000000000000000000000000000000000..76faa70cb06b24181cc289e44457349c
 +++ b/crates/metal2vulkan-devtools/examples/capture_replay_repro/xclipse.cpp
 @@ -0,0 +1,303 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later OR LGPL-3.0-or-later
-+// A one-shot Android Vulkan reproducer. No window, firmware, or iRun required.
++// A one-shot Android Vulkan reproducer. No window, firmware, or iDroid required.
 +// Build with the NDK's aarch64-linux-android33-clang++ -std=c++17 -O2
 +//   -static-libstdc++ xclipse.cpp -lvulkan -o xclipse-repro
 +// Run each case in a new process. For example, compare "render off" with
@@ -348,7 +348,7 @@ index 0000000000000000000000000000000000000000..560086b0556c63974febe456126faf83
 +# Vulkan capture/replay on Samsung Xclipse
 +
 +The standalone `xclipse.cpp` runs one comparison case per process using
-+Android's Vulkan loader. It needs no Apple software, iRun or window.
++Android's Vulkan loader. It needs no Apple software, iDroid or window.
 +It uses a 16 MiB buffer with a normal device address in both cases. The
 +`on` case also requests buffer and allocation capture/replay flags, without
 +requesting any particular address. For the image cases it binds a 256 by
@@ -386,7 +386,7 @@ index 0000000000000000000000000000000000000000..560086b0556c63974febe456126faf83
 +case uses a shader. This test does not distinguish a fault during clear
 +from a fault during readback.
 +
-+The iRun HomeView 27.3 compositor on this device stalled on the first
++The iDroid HomeView 27.3 compositor on this device stalled on the first
 +frames with capture/replay enabled. Disabling only the optional feature
 +restored the clock and app grid. Other Samsung driver versions have not
 +been tested. There is no known fixed version. When verifying a future

@@ -9,7 +9,7 @@ chained VkPipelineCreationFeedbackCreateInfo has a
 pipelineStageCreationFeedbackCount of 0, which is what the runtime passes for
 every kernel it makes since it reads its creations' feedback. The guard around
 the driver's call turns the fault into a refused pipeline, so no kernel runs
-there: iOS 27.2.1 in iRun lost 527 creates in its first 12 minutes, and
+there: iOS 27.2.1 in iDroid lost 527 creates in its first 12 minutes, and
 Settings symbols and widgets came out blank.
 
 Measured on a MediaTek MT6878 (Mali-G615 MC2, driverVersion 0x0b001000,
@@ -24,7 +24,7 @@ feedback. Vulkan allows a count of 0 or of the stages
 so no driver is named, and the whole pipeline's feedback is read as before.
 Bump RUNTIME_VERSION to 2749.
 
-The fault was first found on this driver by zyqu666/iRun-vienna.
+The fault was first found on this driver by zyqu666/iDroid-vienna.
 
 Upstream-Status: Pending
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
