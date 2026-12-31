@@ -36,7 +36,7 @@ Change, before you publish anything built from changed code:
 | What | Where |
 | --- | --- |
 | the app's name | `android:label` in `app/AndroidManifest.xml`, the strings that name the app in `app/res/values*/strings.xml` |
-| the package name | `package` in `app/AndroidManifest.xml`, and the Java package `dev.irun.panel` |
+| the package name | `applicationId` and `namespace` in `app/build.gradle.kts`, and the Java package `dev.irun.panel` |
 | the icon and the boot picture | `app/res/mipmap-*/ic_launcher*.png`, `app/res/drawable-nodpi/irun_boot.png`, `app/src/dev/irun/panel/BootAnimation.java` |
 
 Questions about using the name or the picture: open an issue.

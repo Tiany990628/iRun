@@ -17,9 +17,5 @@
         <item name="android:textColorPrimary">@color/text_primary</item>
         <item name="android:textColorSecondary">@color/text_secondary</item>
         <item name="android:windowAnimationStyle">@style/Animation.Irun.Activity</item>
-        <item name="android:alertDialogTheme">@style/Irun.Dialog</item>
     </style>
-
-    <!-- Fallback alias on API < 31 where Monet wallpaper colors are unavailable. -->
-    <style name="Theme.Irun.Monet" parent="@style/Theme.Irun" />
 </resources>

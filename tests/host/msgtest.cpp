@@ -25,6 +25,7 @@
 #include <ctime>
 #include <vector>
 
+#include "../../kernel/calendar.h"
 #include "../../kernel/commpage.h"
 #include "../../kernel/ipc.h"
 #include "../../kernel/memobj.h"
@@ -137,8 +138,10 @@ int32_t audit_auid_of(int32_t asid) {
 // bsd_misc.cpp's answer: 0 = whatever was sent (a process that may take on any persona).
 uint32_t g_only_persona = 0;
 uint32_t received_persona(uint32_t sent) { return g_only_persona ? g_only_persona : sent; }
+uint64_t g_killed_copying = 0;  // this process is killed when it copies from here
 bool copy_in(void* dst, uint64_t src, size_t n) {
   if (!n) return true;
+  if (src == g_killed_copying) raise(SIGKILL);
   if (!vm::range_in_guest(src, n)) return false;
   iovec local{dst, n}, remote{reinterpret_cast<void*>(src), n};
   return process_vm_readv(getpid(), &local, 1, &remote, 1, 0) == static_cast<ssize_t>(n);
@@ -1107,6 +1110,60 @@ static void blocked_receiver_wakes() {
   ipc::port_destroy(me, out);
   ipc::task_destroy(child, cpid);
   close(named[0]); close(done[0]);
+}
+
+// A server killed while its reply is copied: the client's send-once right and the rights in the
+// reply have left the server's names and are in no queue. The client still hears that no reply
+// comes, and a receive right the reply carried ends.
+static void killed_while_replying() {
+  const int32_t cpid = 5151;
+  const int child = ipc::task_create_for_spawn(cpid, ipc::current_task());
+  const uint32_t reply = ipc::port_allocate(1), carried = ipc::port_allocate(1);
+  const uint32_t server = ipc::task_port_name(child, cpid);
+  constexpr uint32_t kOnce = 0x5003, kCarried = 0x5103;  // their names in the server
+  check(child >= 0 && !ipc::port_insert_right(carried, carried, 20 /*MAKE_SEND*/) &&
+            !ipc::port_insert_right_task(server, kOnce, reply, 21 /*MAKE_SEND_ONCE*/) &&
+            !ipc::port_insert_right_task(server, kCarried, carried, 16 /*MOVE_RECEIVE*/),
+        "killed reply: a server with its client's reply port");
+  const pid_t pid = fork();
+  if (!pid) {
+    ipc::become_task(child);
+    uint8_t* memory = guest_arena(4096);
+    const uint64_t address = trap::g_killed_copying = reinterpret_cast<uint64_t>(memory);
+    // header, descriptor count, a port descriptor, an out-of-line descriptor
+    uint32_t msg[14] = {0x80000000u | 18 /*MOVE_SEND_ONCE*/, sizeof msg, kOnce, 0, 0, 77, 2,
+                        kCarried, 0, 16u << 16 /*MOVE_RECEIVE*/, 0, 0, 1u << 8 | 1u << 24, 4096};
+    memcpy(msg + 10, &address, 8);
+    trap::Ctx ctx{};
+    ipc::MsgArgs a{};
+    a.options = 1;  // MACH_SEND_MSG
+    a.bits = msg[0];
+    a.send_size = sizeof msg;
+    a.remote = kOnce;
+    a.id = 77;
+    a.buf = reinterpret_cast<uint64_t>(msg);
+    ipc::mach_msg(ctx, a);
+    _exit(1);
+  }
+  int st = 0;
+  check(pid > 0 && waitpid(pid, &st, 0) == pid && WIFSIGNALED(st) && WTERMSIG(st) == SIGKILL,
+        "killed reply: the server is killed while its reply is copied");
+  ipc::task_destroy(child, cpid);
+  uint8_t rcv[128] = {};
+  trap::Ctx ctx{};
+  ipc::MsgArgs a{};
+  a.options = 2 | 0x100;  // MACH_RCV_MSG, MACH_RCV_TIMEOUT 0
+  a.buf = reinterpret_cast<uint64_t>(rcv);
+  a.rcv_size = sizeof rcv;
+  a.rcv_name = reply;
+  uint32_t id = 0, type = 0;
+  const bool heard = ipc::mach_msg(ctx, a) == ipc::MACH_MSG_SUCCESS;
+  memcpy(&id, rcv + 20, 4);
+  check(heard && id == 71 /*MACH_NOTIFY_SEND_ONCE*/, "killed reply: its client gets a send-once notification");
+  check(!ipc::port_type(carried, &type) && type == 0x100000 /*DEAD_NAME*/, "killed reply: the port it carried ends");
+  ipc::port_destroy(ipc::current_task(), carried);
+  ipc::port_destroy(ipc::current_task(), reply);
+  ipc::port_deallocate(server);
 }
 
 // The state letter of process `pid` in /proc (R running, S sleeping, T stopped), 0 if unknown.
@@ -2624,6 +2681,56 @@ static void receive_rights_in_circles() {
   for (uint32_t n : {wp, wq, wr, ws, wh, wi}) ipc::port_deallocate(n);
 }
 
+// host_request_notification (kernel/calendar.h): one message each time asked, of the type asked for.
+static void calendar_notifications() {
+  int kr = 0;
+  const uint32_t a = ipc::port_construct(0, 0, &kr), b = ipc::port_construct(0, 0, &kr);
+  uint32_t size = 0;
+  auto id_of = [](uint32_t port) -> int32_t {
+    uint8_t msg[128] = {};
+    uint32_t got = 0;
+    int32_t id = 0;
+    if (ipc::receive_into(port, 0x100 /*MACH_RCV_TIMEOUT*/, reinterpret_cast<uint64_t>(msg), sizeof msg, &got)) return -1;
+    memcpy(&id, msg + 20, 4);
+    return got == 24 ? id : -2;
+  };
+  check(ipc::host_request_notification(1, a, 21 /*MAKE_SEND_ONCE*/) == 0 &&
+            ipc::host_request_notification(0, b, 21) == 0 && !ipc::peek(a, &size) && !ipc::peek(b, &size),
+        "calendar: nothing is sent before the clock is set");
+  ipc::host_notify(1);
+  check(id_of(a) == 951 && !ipc::peek(b, &size), "calendar: HOST_CALENDAR_SET to who asked for it");
+  ipc::host_notify(0);
+  check(id_of(b) == 950 && !ipc::peek(a, &size), "calendar: HOST_CALENDAR_CHANGED to who asked for it");
+  ipc::host_notify(0);
+  ipc::host_notify(1);
+  check(!ipc::peek(a, &size) && !ipc::peek(b, &size), "calendar: told once for each request");
+  check(ipc::host_request_notification(1, 0, 21) == 20 && ipc::host_request_notification(1, a, 20 /*MAKE_SEND*/) == 20,
+        "calendar: no send-once right is KERN_INVALID_CAPABILITY");
+  // Ports that died leave their places: more of them than there are.
+  bool all = true;
+  for (int i = 0; i < 3 * ipc::kMaxTasks; ++i) {
+    const uint32_t p = ipc::port_construct(0, 0, &kr);
+    all &= p && ipc::host_request_notification(1, p, 21) == 0;
+    ipc::port_destroy(ipc::current_task(), p);
+  }
+  check(all && ipc::host_request_notification(1, a, 21) == 0, "calendar: a dead port's place is used again");
+  ipc::host_notify(1);
+  check(id_of(a) == 951, "calendar: heard among dead ports");
+  ipc::port_destroy(ipc::current_task(), a);
+  ipc::port_destroy(ipc::current_task(), b);
+  // Clocks 1 us a read, and a pause of 300 ms before the read `late`, of a clock nobody set.
+  auto boot_time = [](int late) {
+    int64_t up = 0;
+    int reads = 0;
+    return calendar::boot_time([&](clockid_t clock) {
+      up += reads++ == late ? 300'000'000 : 1000;
+      return clock == CLOCK_BOOTTIME ? up : 1'000'000'000'000 + up;
+    });
+  };
+  check(boot_time(-1) == 1'000'000'000'000 && boot_time(1) == boot_time(-1) && boot_time(2) == boot_time(-1),
+        "calendar: a pause between the reads is no step");
+}
+
 int main(int argc, char** argv) {
   if (argc == 2 && !strcmp(argv[1], "--bootstrap-lifecycle-only")) {
     shm::init();
@@ -2650,6 +2757,7 @@ int main(int argc, char** argv) {
   ipc::eventlink_destroy(ends[0]);
   ipc::port_deallocate(ends[1]);
   exception_raise_task_ends();
+  killed_while_replying();
   blocked_receiver_wakes();
   blocked_receiver_round_trip();
   uint32_t port = ipc::port_allocate(1);  // MACH_PORT_RIGHT_RECEIVE
@@ -5487,9 +5595,28 @@ int main(int argc, char** argv) {
     np = ipc::port_allocate(1);
     prev = 0;
     id1 = id2 = rescued = 0;
+    int32_t pd_st[10] = {};
+    uint32_t pd_cnt = 10;
     check(p != 0 && np != 0 &&
               ipc::port_insert_right(p, p, 20 /*MAKE_SEND*/) == 0 &&
-              ipc::port_request_notification(p, 69 /*PORT_DESTROYED*/, 0, np, 21, &prev) == 0 &&
+              guest_port_get_attributes(p, 2 /*MACH_PORT_RECEIVE_STATUS*/, pd_st, &pd_cnt) == 0 &&
+              pd_cnt == 10 && pd_st[7] == 0,
+          "mps_pdrequest starts 0 before PORT_DESTROYED request");
+    check(ipc::port_request_notification(p, 69 /*PORT_DESTROYED*/, 0, np, 21, &prev) == 0 &&
+              (pd_cnt = 10, guest_port_get_attributes(p, 2, pd_st, &pd_cnt) == 0) &&
+              pd_cnt == 10 && pd_st[7] == 1,
+          "mps_pdrequest is 1 while PORT_DESTROYED request is armed");
+    check(ipc::port_request_notification(p, 69 /*PORT_DESTROYED*/, 0, 0, 18, &prev) == 0 &&
+              prev != 0 && ipc::port_deallocate(prev) == 0 &&
+              (pd_cnt = 10, guest_port_get_attributes(p, 2, pd_st, &pd_cnt) == 0) &&
+              pd_cnt == 10 && pd_st[7] == 0,
+          "mps_pdrequest returns to 0 after PORT_DESTROYED request is cancelled");
+    uint32_t cancel_id = 0;
+    check(recv_id_and_port(np, &cancel_id, nullptr) && cancel_id == 71 /*SEND_ONCE*/,
+          "mps_pdrequest cancel: deallocating previous send-once delivers SEND_ONCE");
+    check(ipc::port_request_notification(p, 69 /*PORT_DESTROYED*/, 0, np, 21, &prev) == 0 &&
+              (pd_cnt = 10, guest_port_get_attributes(p, 2, pd_st, &pd_cnt) == 0) &&
+              pd_cnt == 10 && pd_st[7] == 1 &&
               ipc::port_request_notification(p, 70 /*NO_SENDERS*/, 0, np, 21, &prev) == 0 &&
               ipc::port_destruct(p, -1, 0) == 0,
           "port_destruct rescue: destroy with srdelta=-1");
@@ -5497,6 +5624,10 @@ int main(int argc, char** argv) {
     got2 = recv_id_and_port(np, &id2, nullptr);
     check(got1 && id1 == 69 && rescued != 0 && got2 && id2 == 70,
           "port_destruct rescue: PORT_DESTROYED precedes NO_SENDERS");
+    check(rescued != 0 &&
+              (pd_cnt = 10, guest_port_get_attributes(rescued, 2, pd_st, &pd_cnt) == 0) &&
+              pd_cnt == 10 && pd_st[7] == 0,
+          "mps_pdrequest is 0 on rescued port after PORT_DESTROYED fires");
     if (rescued) ipc::port_destroy(ipc::current_task(), rescued);
     ipc::port_destroy(ipc::current_task(), np);
 
@@ -5835,6 +5966,9 @@ int main(int argc, char** argv) {
     ipc::port_destroy(me, svc);
     ipc::port_destroy(me, pd);
   }
+
+  calendar_notifications();
+
   if (failures) {
     fprintf(stderr, "msgtest: %d failed\n", failures);
     return 1;

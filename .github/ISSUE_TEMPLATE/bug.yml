@@ -1,7 +1,8 @@
 # The one form for an issue. The logs are what make a report something we can act on: an
-# issue without them is labelled needs-logs and closed after a week (workflows/issues.yml).
+# issue without them is closed at once, until its author replies with them
+# (workflows/issues.yml).
 name: Bug report
-description: iDroid fails, hangs or crashes. With its logs.
+description: iRun fails, hangs or crashes. With its logs.
 labels: [bug]
 body:
   - type: markdown
@@ -11,6 +12,7 @@ body:
 
         - Most stuck first boots are answered already: read the [known issues](https://github.com/Tiany990628/iRun/blob/main/KNOWN-ISSUES.md) first.
         - Search [every issue, closed ones too](https://github.com/Tiany990628/iRun/issues?q=is%3Aissue). For the same problem, add your logs to the issue that is there.
+        - Do not report a refusal because the device lacks a documented requirement. Report an unexpected failure of the check itself only with its logs.
         - Questions, requests for a device and ideas go to [Discussions](https://github.com/Tiany990628/iRun/discussions).
         - Every issue is read, and a mention does not move it ahead: @-mention the maintainer only for a disagreement, a decision or coordination.
 
@@ -23,7 +25,7 @@ body:
           required: true
         - label: I read the known issues and searched the issues, closed ones too.
           required: true
-        - label: Every check of the first-run guide passed (none is red).
+        - label: The first-run checks passed, or a check itself failed unexpectedly on supported hardware (I describe which check and include its logs below).
           required: true
 
   - type: input
@@ -48,6 +50,7 @@ body:
     attributes:
       label: Where it goes wrong
       options:
+        - First-run device checks
         - Downloading the firmware
         - Preparing the firmware
         - First boot (the Apple logo, or "Starting iOS for the first time")
@@ -70,7 +73,7 @@ body:
     attributes:
       label: Logs
       description: |
-        Long-press iDroid's icon → **Settings** → **Feedback and diagnostics** → **Share logs**, and drop the ZIP file here. Share them after the problem and before opening the app again: each boot overwrites the log. A report without them is closed until they are added.
+        Long-press iRun's icon → **Settings** → **Feedback and diagnostics** → **Share logs**, and drop the ZIP file here. Share them after the problem and before opening the app again: each boot overwrites the log. A report without them is closed until they are added.
       placeholder: Drop idroid-logs-*.zip here
     validations:
       required: true

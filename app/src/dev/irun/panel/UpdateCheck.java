@@ -32,7 +32,7 @@ import java.util.Locale;
  * New versions of the app: the project's latest release on GitHub (drafts and pre-releases
  * are not "latest"), compared with this one's version name. At a start (onLaunch) a newer one
  * is offered in a dialog, unless the user put it off (a day) or skipped it; the settings'
- * check (SettingsActivity) offers it always. The download is the release's APK, in the
+ * check (AboutPage) offers it always. The download is the release's APK, in the
  * browser: Android installs it over this one (same signing key).
  *
  * GitHub is asked at its site, not its API (UpdateSite): the API answers 60 requests in an
@@ -42,6 +42,7 @@ import java.util.Locale;
  */
 final class UpdateCheck {
     static final String REPO = UpdateSite.REPO;
+    static final String SITE = "https://iosr.pages.dev", SOURCE = SITE;
     // Gone to where the site's answer is not read: with a count of answers to an address.
     private static final String API = "https://api.github.com/repos/" + REPO + "/releases/";
     private static final String PREFS = "update", SKIPPED = "skipped", LATER = "later-version", LATER_UNTIL = "later-until";
@@ -204,10 +205,10 @@ final class UpdateCheck {
     /** The releases' feed; null where it is the one read before (304, by the ETag kept of it). */
     private static FeedAnswer feed(Context c, String etag, String current) throws IOException {
         HttpURLConnection h = open(UpdateSite.feed(), current);
-        if (etag != null) h.setRequestProperty("If-None-Match", etag);
+        if (etag != null && !etag.isEmpty()) h.setRequestProperty("If-None-Match", etag);
         try {
             int code = h.getResponseCode();
-            if (code == 304 && etag != null) return null;
+            if (code == 304 && etag != null && !etag.isEmpty()) return null;
             if (code != 200) throw new IOException("HTTP " + code);
             UpdateFeed feed;
             try (InputStream in = h.getInputStream()) {
@@ -257,8 +258,11 @@ final class UpdateCheck {
             int etag = all.indexOf('\n'), title = all.indexOf('\n', etag + 1), link = all.indexOf('\n', title + 1);
             if (etag < 0 || title < 0 || link < 0) return null;
             // The ETag is kept with the entry it was read with, so a 304 names the same thing.
+            // Treat an empty header line (absent ETag) or legacy bare "null" as no ETag.
+            String savedEtag = all.substring(0, etag);
+            if (savedEtag.isEmpty() || "null".equals(savedEtag)) savedEtag = null;
             return new Cached(new UpdateFeed.Entry(all.substring(title + 1, link), all.substring(etag + 1, title), all.substring(link + 1)),
-                    all.substring(0, etag));
+                    savedEtag);
         }
     }
 
@@ -316,19 +320,11 @@ final class UpdateCheck {
         return e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
     }
 
-    /** The dialog that offers a newer release; with "skip this version" at a start's. */
+    /** The sheet that offers a newer release; with "skip this version" at a start's. */
     static void offer(Activity a, Release r, boolean atLaunch) {
-        TextView notes = new TextView(a);
-        notes.setText(r.notes.isEmpty() ? a.getString(R.string.update_no_notes) : r.notes);
-        notes.setTextSize(14);
-        notes.setTextColor(a.getColor(R.color.dialog_message));
-        notes.setLineSpacing(0f, 1.4f);
-        notes.setTextIsSelectable(true);
-        int pad = (int) (24 * a.getResources().getDisplayMetrics().density);
-        notes.setPadding(pad, pad / 3, pad, 0);
-        Dialogs.Builder b = Dialogs.builder(a)
+        Dialogs.Builder b = Dialogs.sheet(a)
                 .setTitle(a.getString(R.string.update_title, r.version, currentVersion(a)))
-                .setView(notes);
+                .setMessage(r.notes.isEmpty() ? a.getString(R.string.update_no_notes) : r.notes);
         if (atLaunch) {
             // Answered (a button, or back): not shown again in this process.
             b.setPositiveButton(R.string.update_download, (d, w) -> {
@@ -349,7 +345,7 @@ final class UpdateCheck {
             b.setNegativeButton(R.string.update_later, null);
             b.setNeutralButton(R.string.update_page, (d, w) -> open(a, r.page));
         }
-        b.show();
+        b.show().<TextView>findViewById(android.R.id.message).setTextIsSelectable(true);
     }
 
     static String currentVersion(Context c) {
