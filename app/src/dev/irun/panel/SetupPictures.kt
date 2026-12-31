@@ -46,7 +46,7 @@ private val LOGO = 50.dp
 @Composable
 internal fun DevicePicture(device: Device) {
     val dark = LocalPalette.current.dark
-    val logo = painterResource(R.drawable.ic_launcher_foreground)
+    val logo = painterResource(R.mipmap.ic_launcher_foreground)
     val change = updateTransition(device, label = "device")
 
     @Composable
