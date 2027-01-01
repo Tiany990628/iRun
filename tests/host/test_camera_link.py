@@ -624,6 +624,7 @@ STUBS = {
     "dev.irun.panel.Device": """
         static final Device PHONE = new Device();
         static Device current(android.content.Context c) { return PHONE; }
+        boolean iphone() { return this == PHONE; }
     """,
     "dev.irun.panel.Kernel": """
         static java.io.File homeDir;

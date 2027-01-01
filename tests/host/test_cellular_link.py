@@ -135,6 +135,7 @@ STUBS = {
     "dev.irun.panel.Device": """
         PHONE;
         public static Device current(android.content.Context c) { return PHONE; }
+        public boolean iphone() { return this == PHONE; }
     """,
     "dev.irun.panel.BatteryLink": """
         public static byte[] last;
